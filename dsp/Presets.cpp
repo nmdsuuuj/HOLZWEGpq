@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HOLZWEG) */
 #include "Presets.h"
+#include "EnvReach.h"
 #include <cstdio>
 #include <initializer_list>
 #include <vector>
@@ -80,6 +81,8 @@ std::vector<Program> build()
                      {0b01101011, {-500, 0, 260, 0, 0, 700, -260, 0}},
                      {0b00010111, {200, -300, 600, 0, -100, 0, 0, 0}},
                      {Cable{O_MVCO, I_FOLD}}));
+    for (auto &p : v)   /* (made with the envelope's shorter reach: the same sound on the longer one) */
+        for (int i : {(int)P_VCF_EG1}) p.p[i] = (int16_t)swtd_reach_upgrade(&ENV_REACH, (float)p.p[i]);
     return v;
 }
 const std::vector<Program> &all()

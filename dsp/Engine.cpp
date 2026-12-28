@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HOLZWEG) */
 #include "Engine.h"
+#include "EnvReach.h"
 #include "Finish.h"
 #include <algorithm>
 #include <cmath>
@@ -801,7 +802,7 @@ void Engine::render(float *L, float *R, int n)
                 return y - D.foldDc;
             };
             float cutOct = LOG20 + K(P_CUTOFF) * LOG1000 +
-                           B(P_VCF_EG1) * (D.in(I_CUTOFF, eg1) / 8.0f) * 6.0f + K(P_VCF_SEQ2) * seq2 + D.cc74;
+                           (B(P_VCF_EG1) * 6.0f + swtd_reach_more(&ENV_REACH, D.k[P_VCF_EG1].v)) * (D.in(I_CUTOFF, eg1) / 8.0f) + K(P_VCF_SEQ2) * seq2 + D.cc74;
             float fc = std::exp2(clampf(cutOct, 3.5f, 14.6f));
             float g = tanW(minf(PI * fc / sro, 1.1f));
             float res = K(P_RES);
