@@ -20,8 +20,8 @@ constexpr float CX0 = 290.0f, CW = 112.0f;
 constexpr float BY = 572.0f, BH = 210.0f;
 constexpr float MOD_X = 16.0f, MOD_W = 1010.0f, EG_X = 1042.0f, EG_W = 560.0f, CAB_X = 1618.0f, CAB_W = 470.0f;
 
-/* Calm pastel Mint Green & Salmon Pink palette over neutral warm brown-grey (zero halation) */
-const juce::Colour CY(0xff92d4bc), PU(0xffeba295), AMB(0xffe6c38f), YEL(0xffe9cf96), LAV(0xffc6add4), TXT(0xfff2ece4), DIM(0xffb5aba2);
+/* Bright light-mode pastel Mint Green & Salmon Pink palette over warm cream-linen backdrop (zero halation) */
+const juce::Colour CY(0xff2c8c72), PU(0xffc96759), AMB(0xffb8833e), YEL(0xffb58a3a), LAV(0xff84649c), TXT(0xff3b342f), DIM(0xff7d736a);
 
 struct Mod { int p; const char *name; };
 const Mod MODS[] = {{P_VCO_EG1, "VCO EG"}, {P_VCO_SEQ1, "VCO SEQ1"}, {P_MOD_EG1, "MOD EG"}, {P_MOD_SEQ2, "MOD SEQ2"}, {P_FM, "FM"},
@@ -380,25 +380,25 @@ void EditView::render(juce::Graphics &g)
             const bool play = running && (abOn ? (ph32 == slot) : (!editSec && ph8 == s * 8 + c));
             const juce::Rectangle<float> cellR(x + 2.0f, y + 14.0f, CW - 4.0f, SF_H - 22.0f);
             if (play) box(g, cellR, AMB, true, false, 5.0f);
-            else if (!used) { g.setColour(juce::Colour(0xff262220).withAlpha(0.42f)); g.fillRoundedRectangle(cellR, 5.0f); }
+            else if (!used) { g.setColour(juce::Colour(0xffd7cec2).withAlpha(0.55f)); g.fillRoundedRectangle(cellR, 5.0f); }
             const bool on = m32.gateAt(s, slot);
-            const float a = used ? 1.0f : 0.45f;
+            const float a = used ? 1.0f : 0.48f;
             box(g, rect(H_GATE, s, c), SC.withMultipliedAlpha(a), on, over(H_GATE, s, c));
-            if (on) lit(g, rect(H_GATE, s, c).reduced(6.0f, 6.0f), SC, a);
+            if (on) lit(g, rect(H_GATE, s, c).reduced(5.0f, 5.0f), SC, a);
             const float v = Engine::cellVolts32(prog, m32, s, slot);
             dotText(g, juce::String(slot + 1) + " " + noteOf(v), {x + 6.0f, y + 50.0f, CW - 12.0f, 18.0f}, 12.0f,
                     SC.withMultipliedAlpha(a), juce::Justification::centred, on);
             /* the swipeable voltage bar, from the middle */
             auto br = rect(H_CV, s, c);
-            g.setColour(SC.withAlpha(0.08f));
+            g.setColour(juce::Colour(0xfffbf8f3).withAlpha(0.82f));
             g.fillRoundedRectangle(br, 3.0f);
-            g.setColour(SC.withAlpha(over(H_CV, s, c) ? 0.65f : 0.28f));
+            g.setColour(SC.withAlpha(over(H_CV, s, c) ? 0.72f : 0.34f));
             g.drawRoundedRectangle(br, 3.0f, 1.0f);
             const float mid = br.getCentreY(), hh = br.getHeight() * 0.5f * (float)m32.cv[s][slot] / 1000.0f;
-            g.setColour(DIM.withAlpha(0.55f));
+            g.setColour(DIM.withAlpha(0.45f));
             g.fillRect(br.getX() - 3.0f, mid - 0.5f, br.getWidth() + 6.0f, 1.0f);
             if (std::abs(m32.cv[s][slot]) > 4)
-                lit(g, {br.getX() + 5.0f, juce::jmin(mid, mid - hh), br.getWidth() - 10.0f, std::abs(hh)}, SC, (on ? 0.94f : 0.48f) * a);
+                lit(g, {br.getX() + 5.0f, juce::jmin(mid, mid - hh), br.getWidth() - 10.0f, std::abs(hh)}, SC, (on ? 0.96f : 0.52f) * a);
             /* LOCK, ratchets, chance */
             const bool lk = m32.lockAt(s, slot);
             box(g, rect(H_LOCK, s, c), YEL, lk, over(H_LOCK, s, c));
@@ -429,8 +429,10 @@ void EditView::render(juce::Graphics &g)
     frame(g, {EG_X, BY, EG_W, BH}, "ENVELOPES", CY);
     {
         const juce::Rectangle<float> area(EG_X + 24.0f, BY + 28.0f, 400.0f, 124.0f);
-        g.setColour(CY.withAlpha(0.05f));
+        g.setColour(juce::Colour(0xfffbf8f3).withAlpha(0.82f));
         g.fillRoundedRectangle(area, 4.0f);
+        g.setColour(DIM.withAlpha(0.28f));
+        g.drawRoundedRectangle(area, 4.0f, 1.0f);
         const float d1 = decayMs(P(P_EG1_DEC)), d2 = decayMs(P(P_EG2_DEC));
         const float span = juce::jmax(d1, d2) * 1.15f;
         for (int k = 0; k < 2; k++) {

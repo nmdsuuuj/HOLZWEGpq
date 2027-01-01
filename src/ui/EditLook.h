@@ -18,11 +18,9 @@ inline void segKnob(juce::Graphics &g, juce::Rectangle<float> k, float pos, floa
     const float R = k.getWidth() * 0.5f * 0.96f, th = jmax(3.0f, R * 0.24f);
     const int n = jlimit(11, 21, (int)(R * 0.62f));
     auto fill = [&](const Path &p, bool on) {
-        if (!on) { g.setColour(col.withAlpha(dead ? 0.05f : 0.09f)); g.fillPath(p); return; }
+        if (!on) { g.setColour(col.withAlpha(dead ? 0.08f : 0.17f)); g.fillPath(p); return; }
         g.setColour(col.withAlpha(0.14f));
-        g.strokePath(p, PathStrokeType(4.0f, PathStrokeType::curved, PathStrokeType::rounded));
-        g.setColour(col.withAlpha(0.22f));
-        g.strokePath(p, PathStrokeType(1.8f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.strokePath(p, PathStrokeType(2.2f, PathStrokeType::curved, PathStrokeType::rounded));
         g.setColour(col.withAlpha(0.95f));
         g.fillPath(p);
     };
@@ -128,20 +126,18 @@ inline void dotText(juce::Graphics &g, const juce::String &t, juce::Rectangle<fl
         for (int k = 0; k < 35; k++)
             (gl[k] == '1' ? lit : off).addRectangle(cx + (float)(k % 5) * px * sx, y + (float)(k / 5) * px, dot * sx, dot);
     }
-    g.setColour(col.withAlpha(0.055f));
+    g.setColour(col.withAlpha(0.06f));
     g.fillPath(off);
-    if (!on) { g.setColour(col.withAlpha(0.38f)); g.fillPath(lit); return; }
-    g.setColour(col.withAlpha(0.09f));
-    g.strokePath(lit, juce::PathStrokeType(1.8f));
-    g.setColour(col.withAlpha(0.94f));
+    if (!on) { g.setColour(col.withAlpha(0.46f)); g.fillPath(lit); return; }
+    g.setColour(col.withAlpha(0.95f));
     g.fillPath(lit);
 }
-/* a lit outline (a frame, a box) with a calm soft halo (no harsh halation) */
+/* crisp matte ink outline on light pastel studio paper */
 inline void glowStroke(juce::Graphics &g, const juce::Path &p, juce::Colour col, float w)
 {
-    g.setColour(col.withAlpha(0.08f));
-    g.strokePath(p, juce::PathStrokeType(w + 2.4f));
-    g.setColour(col.withAlpha(0.86f));
+    g.setColour(col.withAlpha(0.10f));
+    g.strokePath(p, juce::PathStrokeType(w + 1.4f));
+    g.setColour(col.withAlpha(0.82f));
     g.strokePath(p, juce::PathStrokeType(w));
 }
 /* a section's frame: its title in a gap of the top line */
@@ -164,32 +160,32 @@ inline void frame(juce::Graphics &g, juce::Rectangle<float> r, const juce::Strin
     dotText(g, title, juce::Rectangle<float>(gx0 + 6.0f, r.getY() - th * 0.5f - 1.0f, tw + 2.0f, th + 2.0f), th, col, juce::Justification::centredLeft);
 }
 
-/* calm neutral warm brown-grey studio matte backdrop (zero harsh glare or halation) */
+/* bright, airy warm cream-linen studio backdrop (calm, daylight-friendly, zero halation) */
 inline void glass(juce::Graphics &g, float w, float h)
 {
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff423c38), w * 0.5f, h * 0.45f, juce::Colour(0xff312c29), 0.0f, 0.0f, true));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff6f2eb), w * 0.5f, h * 0.42f, juce::Colour(0xffe9e2d8), 0.0f, 0.0f, true));
     g.fillAll();
     juce::Path sheen;
-    sheen.startNewSubPath(w * 0.5f, 0.0f); sheen.lineTo(w * 0.54f, 0.0f); sheen.lineTo(w * 0.43f, h); sheen.lineTo(w * 0.39f, h); sheen.closeSubPath();
-    g.setColour(juce::Colours::white.withAlpha(0.016f));
+    sheen.startNewSubPath(w * 0.5f, 0.0f); sheen.lineTo(w * 0.55f, 0.0f); sheen.lineTo(w * 0.44f, h); sheen.lineTo(w * 0.39f, h); sheen.closeSubPath();
+    g.setColour(juce::Colours::white.withAlpha(0.18f));
     g.fillPath(sheen);
 }
-/* a lit box (a toggle, a cell): filled gently when on */
+/* a box (a toggle, a cell): soft pastel wash when on, clean ivory inset when off */
 inline void box(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour col, bool on, bool over = false, float cr = 4.0f)
 {
-    if (on) { g.setColour(col.withAlpha(0.18f)); g.fillRoundedRectangle(r, cr); }
+    g.setColour(on ? col.withAlpha(0.20f) : juce::Colour(0xfffaf7f2).withAlpha(over ? 0.90f : 0.60f));
+    g.fillRoundedRectangle(r, cr);
     juce::Path p;
     p.addRoundedRectangle(r, cr);
-    glowStroke(g, p, on ? col : col.withAlpha(over ? 0.62f : 0.34f), on ? 1.5f : 1.0f);
+    glowStroke(g, p, on ? col : col.withAlpha(over ? 0.72f : 0.42f), on ? 1.5f : 1.0f);
 }
-/* a lit block (a pulse, a bar): soft matte pastel fill with gentle warm core */
+/* a lit block (a pulse, a bar): crisp pastel Mint/Salmon solid fill on bright cream */
 inline void lit(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour col, float a = 1.0f)
 {
-    g.setColour(col.withAlpha(0.11f * a));
-    g.fillRoundedRectangle(r.expanded(2.0f), 3.0f);
-    g.setColour(col.withAlpha(0.88f * a));
+    const juce::Colour pastel = col.interpolatedWith(juce::Colour(0xfffffbf6), 0.38f);
+    g.setColour(pastel.withAlpha(0.95f * a));
     g.fillRoundedRectangle(r, 2.0f);
-    g.setColour(col.interpolatedWith(juce::Colour(0xfffff7ee), 0.32f).withAlpha(0.75f * a));
-    g.fillRoundedRectangle(r.reduced(r.getWidth() * 0.28f, r.getHeight() * 0.28f), 1.5f);
+    g.setColour(col.withAlpha(0.55f * a));
+    g.drawRoundedRectangle(r, 2.0f, 0.9f);
 }
 } // namespace editlook

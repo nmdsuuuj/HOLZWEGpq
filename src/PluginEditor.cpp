@@ -792,27 +792,22 @@ public:
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(4.0f);
-        g.setColour(Colour(0xff262220).withAlpha(0.36f));
-        g.fillRoundedRectangle(r.translated(1.0f, 1.8f), 5.0f);
-        g.setColour(Colour(0xff35302d));
+        g.setColour(Colour(0xff6b625b).withAlpha(0.22f));
+        g.fillRoundedRectangle(r.translated(0.8f, 1.4f), 5.0f);
+        g.setColour(Colour(0xfff5f0e8));
         g.fillRoundedRectangle(r, 5.0f);
         if (!nightLook) paintText(g, r);
-        drawGlass(g, r, 5.0f);
-        g.setColour(Colour(0xff24201e).withAlpha(0.55f));
-        g.drawRoundedRectangle(r.expanded(0.5f), 5.5f, 1.0f);
+        g.setColour(Colour(0xffaba197));
+        g.drawRoundedRectangle(r, 5.0f, 1.1f);
     }
-    /* the letters and their gentle pastel salmon readout */
+    /* the letters in crisp warm terracotta-salmon on bright cream LCD */
     void paintText(juce::Graphics &g, juce::Rectangle<float> r) const
     {
         using namespace juce;
         auto t = panel.windowText();
         g.setFont(font(Face::mono, 22.0f));
         auto tr = r.reduced(14.0f, 4.0f);
-        const Colour salmon(0xffefa99c);
-        g.setColour(salmon.withAlpha(0.11f));
-        for (auto o : {Point<float>(-0.7f, 0.0f), Point<float>(0.7f, 0.0f), Point<float>(0.0f, -0.7f), Point<float>(0.0f, 0.7f)})
-            g.drawFittedText(t, tr.translated(o.x, o.y).toNearestInt(), Justification::centredLeft, 1, 0.8f);
-        g.setColour(salmon);
+        g.setColour(Colour(0xffb8574b));
         g.drawFittedText(t, tr.toNearestInt(), Justification::centredLeft, 1, 0.8f);
     }
     void poll() override
@@ -838,13 +833,13 @@ public:
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(3.0f);
-        g.setColour(Colour(0xff231f1d).withAlpha(0.28f));
-        g.fillRoundedRectangle(r.translated(0.8f, 1.4f), 4.0f);
-        g.setGradientFill(ColourGradient(Colour(isMouseOver() ? 0xff5a5450 : 0xff4c4642), r.getX(), r.getY(), Colour(0xff3a3532), r.getX(), r.getBottom(), false));
+        g.setColour(Colour(0xff6b625b).withAlpha(0.20f));
+        g.fillRoundedRectangle(r.translated(0.6f, 1.2f), 4.0f);
+        g.setGradientFill(ColourGradient(Colour(isMouseOver() ? 0xfffaf6f1 : 0xfff1ebe3), r.getX(), r.getY(), Colour(0xffe2dad0), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 4.0f);
-        g.setColour(Colour(0xff2a2624).withAlpha(isMouseOver() ? 0.9f : 0.65f));
+        g.setColour(Colour(0xffaca298).withAlpha(isMouseOver() ? 0.95f : 0.78f));
         g.drawRoundedRectangle(r, 4.0f, 1.0f);
-        g.setColour(Colour(0xfff1ece4));
+        g.setColour(Colour(0xff38312d));
         g.setFont(font(Face::label, 13.0f * LG));
         g.drawText(text, r, Justification::centred);
     }
