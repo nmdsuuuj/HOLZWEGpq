@@ -32,7 +32,7 @@ public:
         else { stopTimer(); img = {}; }
     }
 
-    enum What { H_NONE, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL,
+    enum What { H_NONE, H_RUN, H_RESET, H_CHAIN, H_AB_SEC, H_QUANT, H_SNAP, H_RECALL,
                 H_LEN, H_CORRUPT, H_RANGE, H_FLIP, H_SHIFT,
                 H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE, H_MOD, H_EG, H_TRIGMIX };
     struct Where {
@@ -61,11 +61,13 @@ private:
     int paramOf(const Where &w) const;
     HolzwegProcessor &proc;
     double flash = 0.0;              /* (SNAPSHOT lights a moment) */
+    int editSec = 0;                 /* 0 = Section A (steps 1..16), 1 = Section B (steps 17..32) */
     struct Drag {
         Where w;
         int start = 0;
         float x0 = 0.0f, y0 = 0.0f;
         bool on = false;
+        int swipeVal = 1;            /* horizontal swipe-paint value for H_GATE / H_LOCK */
     } drag;
 };
 } // namespace hwui

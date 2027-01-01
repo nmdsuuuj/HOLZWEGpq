@@ -9,7 +9,9 @@
 #include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include "Banks.h"
 #include "Engine.h"
+#include "Randomizer.h"
 #include "SwtdMidiLearn.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
@@ -62,11 +64,29 @@ public:
     int value(int p) const;
     void setValue(int p, int v);
 
-    enum Cmd { C_BUTTON, C_TOGGLE, C_PANIC, C_CELL };
-    void command(Cmd c, int v = 0);
+    enum Cmd { C_BUTTON, C_TOGGLE, C_PANIC, C_CELL, C_CELL32, C_SHIFT32, C_FREEZE_BAKE, C_REC_TRACK };
+    void command(Cmd c, int v = 0, int a = 0, int b = 0);
     void button(hw::Engine::Button b, int seq = 0) { command(C_BUTTON, (int)b * 2 + (seq ? 1 : 0)); }
     /* the EDIT view: a cell's voltage, lock, skip, ratchets or bit (hw::Engine::CellWhat) */
     void setCell(int what, int seq, int cell, int v) { command(C_CELL, ((what & 7) << 16) | ((seq & 1) << 15) | ((cell & 7) << 12) | ((v + 1000) & 0xfff)); }
+    void setCell32(int what, int seq, int step, int v) { command(C_CELL32, v, (what & 15) | ((seq & 1) << 4), step & 31); }
+    void shiftSeq32(int track, int delta) { command(C_SHIFT32, delta, track, 0); }
+    void freezeTransformToSeq32();
+    void setRecTrack(int s) { command(C_REC_TRACK, s ? 1 : 0); }
+    void setGrooveDepthPreset(int idx);
+    void applyCombo(int comboIdx);
+
+    /* Phase 3: 64 Sequence Patterns (16x4), 128 Voice Snapshots (16x8), Section Randomizers */
+    void savePattern(int bank, int slot);
+    bool loadPattern(int bank, int slot);
+    void saveSnapshot(int bank, int slot);
+    bool loadSnapshot(int bank, int slot);
+    bool patternUsed(int bank, int slot) const;
+    bool snapshotUsed(int bank, int slot) const;
+    void randomizeSection(hw::RndSection sec);
+
+    int activePatBank = 0, activePatSlot = 0;
+    int activeSnapBank = 0, activeSnapSlot = 0;
 
     /* the patch cables (message thread) */
     std::vector<hw::Cable> cables() const;
@@ -74,11 +94,15 @@ public:
 
     /* what the engine shows (the panel's lights) */
     std::atomic<int> playHead[2] = {}, writeHead[2] = {};
+    std::atomic<int> playHead32[2] = {}, activeSection{0};
+    std::atomic<float> sectionPhase{0.0f};
     std::atomic<float> led[6] = {};
     std::atomic<float> jack[hw::NOUT] = {};
     std::atomic<float> meter{0.0f}, midiLed{0.0f};
     std::atomic<int> lenWant[2] = {{-1}, {-1}};
     hw::SeqMem seqShown() const;
+    hw::Seq32 seq32Shown() const;
+    hw::TransformedTrack xformShown(int s) const;
     juce::MidiKeyboardState keyboardState;
     juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.9f};
@@ -119,15 +143,19 @@ private:
     juce::RangedAudioParameter *params[hw::NPARAM] = {};
     int16_t sent[hw::NPARAM] = {};
     int program = 0;
+    uint32_t uiRng = 0x517cc1b7u;
 
     mutable juce::SpinLock progLock, seqLock;
     hw::Program pending, live;
     hw::SeqMem seqSnap, bufSnap;
+    hw::Seq32 seq32Snap, buf32Snap;
+    hw::TransformedTrack xformSnap[2];
+    hw::BankMemory banks;
     std::atomic<bool> pendingSet{false}, cablesSet{false};
     hw::Program editKept;
 
     struct Command {
-        int c, v;
+        int c, v, a, b;
     };
     juce::AbstractFifo fifo{256};
     std::array<Command, 256> cmds;
