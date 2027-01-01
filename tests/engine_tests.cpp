@@ -484,6 +484,191 @@ int main()
         float v = Engine::cellVolts(p, p.seq, 0, 0);
         CHECK(std::isfinite(v), "cellVolts");
     }
+    /* ---- Phase 1: Persian, Arab (quarter-tone Maqam Rast), and Indian bright scales ---- */
+    {
+        /* Persian (idx 5): 0, 100, 400, 500, 600, 800, 1100 cents */
+        float pCents = quantizeVolts(620.0f / 1200.0f, 5, 0) * 1200.0f;
+        CHECK(std::fabs(pCents - 600.0f) < 1.0f, "Persian quantize 620c -> %.1fc (want 600c)", pCents);
+        /* Maqam Rast (QT, idx 7): 0, 200, 350, 500, 700, 900, 1050 cents */
+        float rCents = quantizeVolts(340.0f / 1200.0f, 7, 0) * 1200.0f;
+        CHECK(std::fabs(rCents - 350.0f) < 1.0f, "Maqam Rast QT 340c -> %.1fc (want 350c)", rCents);
+        float r7Cents = quantizeVolts(1060.0f / 1200.0f, 7, 0) * 1200.0f;
+        CHECK(std::fabs(r7Cents - 1050.0f) < 1.0f, "Maqam Rast QT 1060c -> %.1fc (want 1050c)", r7Cents);
+        /* Hamsadhwani (idx 11): 0, 200, 400, 700, 1100 cents */
+        float hCents = quantizeVolts(500.0f / 1200.0f, 11, 0) * 1200.0f;
+        CHECK(std::fabs(hCents - 400.0f) < 1.0f, "Hamsadhwani 500c -> %.1fc (want 400c)", hCents);
+    }
+    /* ---- Phase 1: 3D Groove (±400%, 7-point quick presets, smooth warp vs overtaking overlap) ---- */
+    {
+        float smoothPh[16], overPh[16];
+        computeGroovePhases(1, 16, 400.0f, 0.0f, smoothPh);   /* Reggae One Drop +400%, monotonic warp */
+        computeGroovePhases(1, 16, 400.0f, 1.0f, overPh);     /* Reggae One Drop +400%, full overtake */
+        int monoBreaks = 0, overBreaks = 0;
+        for (int i = 1; i < 16; i++) {
+            if (smoothPh[i] < smoothPh[i - 1]) monoBreaks++;
+            if (overPh[i] < overPh[i - 1]) overBreaks++;
+        }
+        CHECK(monoBreaks <= 1, "smooth +400%% groove broke monotonicity (%d wraps)", monoBreaks);
+        CHECK(overBreaks >= 2, "overtake +400%% groove did not overtake neighbors (%d inversions)", overBreaks);
+        /* Verify Reggae One Drop accent & gate contrast (recognizable even on solo hat) */
+        float accDown = grooveAccent(1, 8, 100.0f), accGhost = grooveAccent(1, 1, 100.0f);
+        float gtOpen = grooveGate(1, 6, 100.0f), gtChoke = grooveGate(1, 1, 100.0f);
+        CHECK(accDown > accGhost * 1.4f, "Reggae One Drop accent contrast too weak (%.2f vs %.2f)", accDown, accGhost);
+        CHECK(gtOpen > gtChoke * 1.6f, "Reggae One Drop hat gate contrast too weak (%.2f vs %.2f)", gtOpen, gtChoke);
+
+        /* Audio safety across all 16 grooves at -400% and +400% with full overlap */
+        int bad = 0;
+        for (int g = 0; g < NGROOVE; g++) {
+            for (int preset : {0, 6}) {
+                Engine e;
+                e.prepare(SR);
+                Program p = FACTORY[0];
+                p.p[P_GROOVE] = (int16_t)g;
+                p.p[P_GROOVE_OVERLAP] = 1000;
+                p.p[P_TEMPO] = 650;
+                p.p[P_RUN] = 1;
+                e.setProgram(p);
+                e.setGrooveDepthPreset(preset);
+                Run r = play(e, (int)SR / 2);
+                if (!r.finite || r.peak > 0.7080f) bad++;
+            }
+        }
+        CHECK(bad == 0, "%d extreme ±400%% groove runs broke safety guard", bad);
+    }
+    /* ---- Phase 1: 32-step shared AB Loop (1:1 visits all 32, 2:1 ratio, step length, split point) ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_AB_SPLIT] = 16;
+        p.p[P_AB_RATIO] = 1; /* 1:1 (A-B) */
+        p.p[P_TEMPO] = 900;
+        p.p[P_RUN] = 1;
+        for (int i = 0; i < 32; i++) {
+            p.seq32.setGate(0, i, true);
+            p.seq32.setGate(1, i, true);
+            p.seq32.cv[0][i] = (int16_t)((i - 16) * 40);
+            p.seq32.cv[1][i] = (int16_t)((16 - i) * 40);
+        }
+        e.setProgram(p);
+        bool seen0[32] = {}, seen1[32] = {};
+        std::vector<float> L(64), R(64);
+        for (int b = 0; b < 3000; b++) {
+            e.render(L.data(), R.data(), 64);
+            seen0[e.playHead32(0) & 31] = true;
+            seen1[e.playHead32(1) & 31] = true;
+        }
+        int c0 = 0, c1 = 0;
+        for (int i = 0; i < 32; i++) { c0 += seen0[i]; c1 += seen1[i]; }
+        CHECK(c0 == 32 && c1 == 32, "AB 1:1 saw %d / %d of 32 steps", c0, c1);
+
+        /* Verify 2:1 ratio (A twice as often as B) across complete A-A-B cycles */
+        p.p[P_AB_RATIO] = 2; /* 2:1 (A-A-B) */
+        p.p[P_STEP_LEN] = 8;
+        e.setProgram(p);
+        int inA = 0, inB = 0, prevSec = 0, cycles = 0;
+        for (int b = 0; b < 8000 && cycles < 6; b++) {
+            e.render(L.data(), R.data(), 64);
+            int sec = e.activeSection();
+            if (prevSec == 1 && sec == 0) cycles++;
+            if (cycles < 6) {
+                if (sec == 0) inA++;
+                else inB++;
+            }
+            prevSec = sec;
+        }
+        float ratio = (float)inA / (float)std::max(1, inB);
+        CHECK(cycles == 6 && ratio > 1.9f && ratio < 2.1f, "AB 2:1 time ratio A/B = %.2f (cycles=%d, want 2.0)", ratio, cycles);
+
+        /* Verify asymmetric split 24+8 */
+        p.p[P_AB_RATIO] = 1;
+        p.p[P_AB_SPLIT] = 24;
+        p.p[P_STEP_LEN] = 24;
+        e.setProgram(p);
+        bool seenSplit[32] = {};
+        for (int b = 0; b < 3500; b++) {
+            e.render(L.data(), R.data(), 64);
+            seenSplit[e.playHead32(0) & 31] = true;
+        }
+        int cs = 0;
+        for (int i = 0; i < 32; i++) cs += seenSplit[i];
+        CHECK(cs == 32, "AB asymmetric split 24+8 saw %d of 32 steps", cs);
+    }
+    /* ---- Phase 1: Unquantized real-time recording & continuous QUANT_AMT morph ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_AB_SPLIT] = 16;
+        p.p[P_AB_RATIO] = 0; /* A Only */
+        p.p[P_TEMPO] = 500;  /* ~94.9 BPM -> ~7593 samples/step at 48k */
+        p.p[P_REC] = 1;
+        p.p[P_RUN] = 1;
+        p.p[P_QUANT_AMT] = 0; /* pure unquantized playback */
+        p.seq32 = Seq32{};
+        e.setProgram(p);
+        /* Advance ~2.32 steps into Section A, then record note 67 (G4) held for ~0.7 steps */
+        play(e, 17600);
+        e.noteOn(67, 0.85f);
+        play(e, 5300);
+        e.noteOff(67);
+        const Seq32 rec = e.seq32Mem();
+        int recSlot = -1;
+        for (int i = 0; i < 16; i++) if (rec.gateAt(0, i)) recSlot = i;
+        CHECK(recSlot >= 0, "unquantized recording did not capture gate");
+        if (recSlot >= 0) {
+            CHECK(std::abs(rec.micro[0][recSlot]) >= 120,
+                  "unquantized recording micro offset too small (%d)", (int)rec.micro[0][recSlot]);
+            CHECK(rec.vel[0][recSlot] > 90, "recorded velocity %d too low", (int)rec.vel[0][recSlot]);
+            CHECK(rec.gateLen[0][recSlot] >= 40 && rec.gateLen[0][recSlot] <= 120,
+                  "recorded gateLen %d out of expected range", (int)rec.gateLen[0][recSlot]);
+
+            /* Measure first trigger sample with QUANT_AMT=0 (raw) vs QUANT_AMT=1000 (quantized) */
+            auto firstTrigSample = [&](int qAmt) {
+                Engine t;
+                t.prepare(SR);
+                Program q = p;
+                q.p[P_REC] = 0;
+                q.p[P_QUANT_AMT] = (int16_t)qAmt;
+                q.seq32 = rec;
+                t.setProgram(q);
+                std::vector<float> L(16), R(16);
+                for (int s = 0; s < (int)SR * 3; s += 16) {
+                    t.render(L.data(), R.data(), 16);
+                    if (t.led(4) > 0.5f) return s;
+                }
+                return -1;
+            };
+            int tRaw = firstTrigSample(0);
+            int tQ = firstTrigSample(1000);
+            CHECK(tRaw >= 0 && tQ >= 0 && std::abs(tRaw - tQ) > 600,
+                  "QUANT_AMT morph did not shift timing (raw=%d, quant=%d)", tRaw, tQ);
+        }
+    }
+    /* ---- Phase 1: Sequence Freeze stops CORRUPT in both legacy and 32-step AB mode ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_CORRUPT1] = 1000;
+        p.p[P_FREEZE] = 1;
+        p.p[P_TEMPO] = 900;
+        p.p[P_RUN] = 1;
+        p.seq32.gate[0] = 0xAAAAAAAAu;
+        for (int i = 0; i < 32; i++) p.seq32.cv[0][i] = (int16_t)(i * 25 - 400);
+        e.setProgram(p);
+        Seq32 before = e.seq32Mem();
+        play(e, (int)SR * 2);
+        Seq32 after = e.seq32Mem();
+        bool same = before.gate[0] == after.gate[0];
+        for (int i = 0; i < 32; i++) same = same && before.cv[0][i] == after.cv[0][i];
+        CHECK(same, "FREEZE failed to stop CORRUPT in 32-step AB mode");
+    }
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;
 }

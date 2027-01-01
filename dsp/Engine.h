@@ -44,9 +44,14 @@ public:
     void button(Button b, int seq = 0);
     void toggleBit(int cell);                /* a click on a bit's light: 0..7 SEQ1, 8..15 SEQ2 */
     /* the EDIT view: a cell's voltage (-1000..1000), lock (0/1), skip chance (0..100), ratchets (0..3), bit (0/1) */
-    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT };
+    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT, CELL_MICRO, CELL_VEL, CELL_GATELEN };
     void setCell(int what, int seq, int cell, int v);
+    void setCell32(int what, int seq, int step, int v);
+    void setSeq32(const Seq32 &s);
+    void setRecTrack(int s);
+    void setGrooveDepthPreset(int idx);      /* 0..6 -> -400, -200, -100, 0, +100, +200, +400 % */
     static float cellVolts(const Program &p, const SeqMem &m, int seq, int cell);
+    static float cellVolts32(const Program &p, const Seq32 &m, int seq, int step);
     /* the host's transport */
     void host(bool playing, double ppq, double bpm);
     void render(float *L, float *R, int n);
@@ -54,8 +59,13 @@ public:
     /* the panel's lights and the program's memory */
     const SeqMem &seqMem() const { return mem; }
     const SeqMem &bufMem() const { return buf; }
+    const Seq32 &seq32Mem() const { return mem32; }
+    const Seq32 &buf32Mem() const { return buf32; }
     int playHead(int s) const;
     int writeHead(int s) const;
+    int playHead32(int s) const;
+    int activeSection() const;               /* 0 = A, 1 = B */
+    float sectionPhase() const;              /* 0..1 continuous phase within active AB section */
     float led(int what) const;               /* 0 clock, 1 EG1, 2 EG2, 3 run */
     float jackLevel(int out) const { return out >= 0 && out < NOUT ? outShow[out] : 0.0f; }
     float meter() const { return meterLvl; }
@@ -68,6 +78,7 @@ public:
 private:
     Program prog;
     SeqMem mem, buf;
+    Seq32 mem32, buf32;
     float sr = 44100.0f;
     bool finishOn = true;
     float outShow[NOUT] = {}, meterLvl = 0.0f;

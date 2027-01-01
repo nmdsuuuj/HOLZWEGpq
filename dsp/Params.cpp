@@ -12,9 +12,23 @@ static const char *const POLAR[] = {"Bipolar", "Unipolar"};
 static const char *const ROOMS[] = {"Room", "Hall", "Space"};
 static const char *const TONES[] = {"Dark", "Warm", "Bright"};
 static const char *const RECALL[] = {"Reset", "Reset + Recall"};
-const char *const SCALE_NAME[NSCALE] = {"Unquantized", "Chromatic", "Major", "Pentatonic", "Melodic Minor",
-                                        "Harmonic Minor", "Diminished 6th", "Whole Tone", "Hirajoshi", "7 Sus 4",
-                                        "Major 7th", "Major 13th", "Minor 7th", "Minor 11th", "Hang Drum", "Quads"};
+const char *const SCALE_NAME[NSCALE] = {
+    SCALES[0].name,  SCALES[1].name,  SCALES[2].name,  SCALES[3].name,  SCALES[4].name,
+    SCALES[5].name,  SCALES[6].name,  SCALES[7].name,  SCALES[8].name,  SCALES[9].name,
+    SCALES[10].name, SCALES[11].name, SCALES[12].name, SCALES[13].name, SCALES[14].name,
+    SCALES[15].name, SCALES[16].name, SCALES[17].name, SCALES[18].name, SCALES[19].name,
+};
+const char *const GROOVE_NAME[NGROOVE] = {
+    GROOVES[0].name,  GROOVES[1].name,  GROOVES[2].name,  GROOVES[3].name,
+    GROOVES[4].name,  GROOVES[5].name,  GROOVES[6].name,  GROOVES[7].name,
+    GROOVES[8].name,  GROOVES[9].name,  GROOVES[10].name, GROOVES[11].name,
+    GROOVES[12].name, GROOVES[13].name, GROOVES[14].name, GROOVES[15].name,
+};
+const char *const AB_RATIO_NAME[NAB_RATIO] = {
+    AB_RATIOS[0].name, AB_RATIOS[1].name, AB_RATIOS[2].name,  AB_RATIOS[3].name,
+    AB_RATIOS[4].name, AB_RATIOS[5].name, AB_RATIOS[6].name,  AB_RATIOS[7].name,
+    AB_RATIOS[8].name, AB_RATIOS[9].name, AB_RATIOS[10].name, AB_RATIOS[11].name,
+};
 const char *const ORDER_NAME[NORDER] = {"Parallel", "VCW > VCF", "VCF > VCW"};
 const char *const CLOCK_NAME[NCLOCK] = {"Internal", "Host 1/4", "Host 1/8", "Host 1/16", "Host 1/32", "Host 1/8T", "Host 1/16T"};
 const char *const OUT_NAME[NOUT] = {"VCA", "M VCO", "NOISE", "MIXER", "EG1", "EG2", "U MIX 1+2", "SEQ1 CV", "SEQ1 TRIG",
@@ -49,12 +63,24 @@ const ParamDef PARAMS[NPARAM] = {
     CH("reset_recall", "Reset In", 2, 0, RECALL), CH("unipolar", "CV Out Polarity", 2, 0, POLAR),
     KN("space", "Space", 0),
     CH("space_room", "Space Room", 3, 1, ROOMS), CH("space_tone", "Space Tone", 3, 1, TONES),
+    /* HOLZWEGpq Phase 1 */
+    OO("ab_mode", "AB 32-Step Mode", 0),
+    {"step_len", "Step Length", 1, NSTEP32, 16, K_NUM, nullptr},
+    {"ab_split", "AB Split Point", 1, NSTEP32 - 1, 16, K_NUM, nullptr},
+    CH("ab_ratio", "AB Loop Ratio", NAB_RATIO, 1, AB_RATIO_NAME),
+    OO("freeze", "Sequence Freeze", 0),
+    OO("rec", "Record", 0),
+    KN("quant_amt", "Timing Quantize", 1000),
+    CH("groove", "Groove", NGROOVE, 0, GROOVE_NAME),
+    {"groove_depth", "Groove Depth", -400, 400, 0, K_NUM, nullptr},
+    KN("groove_overlap", "Groove Overlap", 0),
 };
 
 void paramText(int p, int v, char *out, int n)
 {
     if (p < 0 || p >= NPARAM) { std::snprintf(out, (size_t)n, "%d", v); return; }
     const ParamDef &d = PARAMS[p];
+    if (p == P_GROOVE_DEPTH) { std::snprintf(out, (size_t)n, "%+d%%", v); return; }
     switch (d.kind) {
     case K_CHOICE:
     case K_ONOFF: std::snprintf(out, (size_t)n, "%s", d.choice[v < d.lo ? d.lo : v > d.hi ? d.hi : v]); return;
@@ -71,6 +97,8 @@ void paramText(int p, int v, char *out, int n)
     case P_EG1_DEC:
     case P_EG2_DEC: std::snprintf(out, (size_t)n, "%.0f ms", 10.0 * std::pow(600.0, x)); return;
     case P_TEMPO: std::snprintf(out, (size_t)n, "%.0f BPM", 15.0 * std::pow(40.0, x)); return;
+    case P_QUANT_AMT:
+    case P_GROOVE_OVERLAP: std::snprintf(out, (size_t)n, "%.0f%%", x * 100.0f); return;
     case P_VCO_SEQ1:
     case P_MOD_SEQ2:
         if (v >= 995) { std::snprintf(out, (size_t)n, "QTZ"); return; }

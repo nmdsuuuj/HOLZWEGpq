@@ -9,25 +9,27 @@
 
 namespace hw
 {
-/* the scales as pitch classes (a bit each, 0 = the root) */
-static const uint16_t SCALE_SET[NSCALE] = {
-    0,                                                                  /* unquantized */
-    0xFFF,                                                              /* chromatic */
-    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11),
-    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 7) | (1 << 9),
-    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 11),
-    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 11),
-    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 11),   /* diminished 6th */
-    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 6) | (1 << 8) | (1 << 10),
-    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7) | (1 << 8),                                     /* hirajoshi */
-    (1 << 0) | (1 << 5) | (1 << 7) | (1 << 10),                                               /* 1 4 5 b7 */
-    (1 << 0) | (1 << 4) | (1 << 7) | (1 << 11),                                               /* 1 3 5 7 */
-    (1 << 0) | (1 << 2) | (1 << 4) | (1 << 7) | (1 << 9) | (1 << 11),                         /* 1 3 5 6 7 9 */
-    (1 << 0) | (1 << 3) | (1 << 7) | (1 << 10),                                               /* 1 b3 5 b7 */
-    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 10),                         /* 1 b3 4 5 b7 9 */
-    (1 << 0) | (1 << 2) | (1 << 3) | (1 << 7) | (1 << 8) | (1 << 10),                         /* hang drum */
-    (1 << 0) | (1 << 3) | (1 << 6) | (1 << 9),                                                /* minor thirds */
-};
+/* scales are defined in cents in dsp/Scales.h (SCALES[] / quantizeVolts()) */
+static inline void seedSeq32FromLegacy(const SeqMem &src, Seq32 &dst)
+{
+    dst = Seq32{};
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < NSTEP32; i++) {
+            const int b = i & 7;
+            dst.setGate(s, i, ((src.bits[s] >> b) & 1) != 0);
+            dst.setLock(s, i, ((src.lock[s] >> b) & 1) != 0);
+            dst.cv[s][i] = src.cv[s][b];
+            dst.skip[s][i] = src.skip[s][b];
+            dst.rat[s][i] = src.rat[s][b];
+        }
+    }
+}
+static inline bool phaseCrossed(float prev, float cur, float target, bool inclusiveStart)
+{
+    if (inclusiveStart) return target >= 0.0f && target <= cur;
+    if (cur >= prev) return target > prev && target <= cur;
+    return target > prev || target <= cur;
+}
 
 /* a knob that glides to its value (no zipper noise) */
 struct Smooth {
@@ -215,6 +217,26 @@ struct Engine::Impl {
     long long hostStep = -1;
     float hostGate = 0.0f;
 
+    /* HOLZWEGpq Phase 1: continuous-phase Groove, 32-step AB Loop, unquantized recording */
+    float barPh = 0.0f;
+    bool freshBar = true;
+    int grooveTrigLeft = 0;
+    float curGrooveAccent = 1.0f;
+    float curGrooveGate = 1.0f;
+    float eg2GateMul = 1.0f;
+    float dec2Eff = 0.9999f;
+
+    float secPh = 0.0f;
+    bool fresh32 = true;
+    int abCycle = 0;
+    int curSection = 0;          /* 0 = A, 1 = B */
+    int head32[2] = {0, 0};
+    int recTrack = 0;
+    int recActiveNote = -1;
+    int recActiveSlot = -1;
+    int recHeldSamples = 0;
+    float lastStepSamples = 4096.0f;
+
     /* the keyboard */
     int held[16] = {}, nHeld = 0;
     float kbdOct = 0.0f;
@@ -231,8 +253,16 @@ struct Engine::Impl {
     float bi(int p) const { return P(p) * 0.002f; }
     bool running() const { return P(P_CLOCK) == CK_INT ? P(P_RUN) != 0 : hostPlaying; }
     bool chained() const { return P(P_CHAIN) != 0; }
+    bool abMode() const { return P(P_AB_MODE) != 0; }
+    bool grooveActive() const { return P(P_GROOVE) > 0 && P(P_GROOVE_DEPTH) != 0; }
     int len(int s) const { return std::clamp((int)P(s ? P_LEN2 : P_LEN1), 1, 8); }
     int total() const { return chained() ? len(0) + len(1) : 0; }
+
+    void refreshDec2(float gateMul)
+    {
+        eg2GateMul = clampf(gateMul, 0.35f, 1.5f);
+        dec2Eff = std::exp(-6.9f / (0.01f * std::pow(600.0f, kn(P_EG2_DEC)) * eg2GateMul * srOS));
+    }
 
     /* a cell of the sequence: (seq, bit) */
     void cell(int s, int c, int &cs, int &cb) const
@@ -277,23 +307,28 @@ struct Engine::Impl {
         float v = raw * r;
         if (P(P_UNIPOLAR)) v = (v + 5.0f * r) * 0.5f;
         int q = P(P_QUANT);
-        if (q > 0 && q < NSCALE) {
-            float semis = v * 12.0f;
-            int base = (int)std::floor(semis), best = base;
-            float bestD = 1e9f;
-            for (int c = base - 6; c <= base + 6; c++) {
-                int pc = ((c % 12) + 12) % 12;
-                if (!((SCALE_SET[q] >> pc) & 1)) continue;
-                float dd = std::fabs((float)c - semis);
-                if (dd < bestD) { bestD = dd; best = c; }
-            }
-            v = (float)(best + (P(P_KBD) ? 0 : transpose)) / 12.0f;
-        }
+        if (q > 0 && q < NSCALE)
+            v = quantizeVolts(v, q, P(P_KBD) ? 0 : transpose);
+        return v;
+    }
+
+    float seq32Volts(int s, int slot) const
+    {
+        s = s ? 1 : 0;
+        slot &= 31;
+        float raw = e.mem32.cv[s][slot] * 0.005f;                   /* -5..5 V */
+        float r = std::pow(kn(s ? P_RANGE2 : P_RANGE1), 1.6f);
+        float v = raw * r;
+        if (P(P_UNIPOLAR)) v = (v + 5.0f * r) * 0.5f;
+        int q = P(P_QUANT);
+        if (q > 0 && q < NSCALE)
+            v = quantizeVolts(v, q, P(P_KBD) ? 0 : transpose);
         return v;
     }
 
     void corrupt(int s)
     {
+        if (P(P_FREEZE)) return;
         float kc = kn(s ? P_CORRUPT2 : P_CORRUPT1);
         if (kc <= 0.001f) return;
         int cs, cb;
@@ -304,6 +339,25 @@ struct Engine::Impl {
         if (bitAt(cs, cb) && (rndF(rng) * 0.5f + 0.5f) < pv)
             e.mem.cv[cs][cb] = (int16_t)std::lround(rndF(rng) * 1000.0f);
         if (pb > 0.0f && (rndF(rng) * 0.5f + 0.5f) < pb) setBit(cs, cb, !bitAt(cs, cb));
+    }
+
+    void corrupt32(int s, int slot)
+    {
+        if (P(P_FREEZE)) return;
+        float kc = kn(s ? P_CORRUPT2 : P_CORRUPT1);
+        if (kc <= 0.001f) return;
+        s = s ? 1 : 0;
+        slot &= 31;
+        if (e.mem32.lockAt(s, slot)) return;
+        float pv = kc <= 0.5f ? 0.5f * kc : 0.25f + 0.5f * (kc - 0.5f);
+        float pb = kc > 0.5f ? kc - 0.5f : 0.0f;
+        if (e.mem32.gateAt(s, slot) && (rndF(rng) * 0.5f + 0.5f) < pv)
+            e.mem32.cv[s][slot] = (int16_t)std::lround(rndF(rng) * 1000.0f);
+        if (pb > 0.0f && (rndF(rng) * 0.5f + 0.5f) < pb) {
+            bool next = !e.mem32.gateAt(s, slot);
+            e.mem32.setGate(s, slot, next);
+            if (next) e.mem32.cv[s][slot] = (int16_t)std::lround(rndF(rng) * 1000.0f);
+        }
     }
 
     void trigEgs(float v1, float v2)
@@ -350,7 +404,9 @@ struct Engine::Impl {
             fired = false;
             fire(1);
             if (f1 || fired) {
-                trigEgs(f1 ? 1.0f : 0.0f, fired ? 1.0f : 0.0f);
+                const float gAcc = grooveActive() ? curGrooveAccent : 1.0f;
+                if (grooveActive()) refreshDec2(curGrooveGate);
+                trigEgs(f1 ? gAcc : 0.0f, fired ? gAcc : 0.0f);
             }
             fired = false;
             return;
@@ -360,8 +416,18 @@ struct Engine::Impl {
     void resetHeads()
     {
         head[0] = head[1] = 0;
+        head32[0] = head32[1] = 0;
         fresh = true;
-        if (P(P_RESET_RECALL)) e.mem = e.buf;
+        freshBar = true;
+        fresh32 = true;
+        barPh = 0.0f;
+        secPh = 0.0f;
+        abCycle = 0;
+        curSection = 0;
+        if (P(P_RESET_RECALL)) {
+            e.mem = e.buf;
+            e.mem32 = e.buf32;
+        }
     }
 
     float in(int i, float normal) const { return inSrc[i] >= 0 ? oPrev[inSrc[i]] : normal; }
@@ -390,6 +456,7 @@ void Engine::prepare(double s)
     d->finish.prepare(s);
     d->space.prepare(sr);
     for (int p = 0; p < NPARAM; p++) d->k[p].v = d->k[p].t = (float)prog.p[p];
+    d->refreshDec2(1.0f);
     d->wake = true;
 }
 
@@ -398,10 +465,25 @@ void Engine::setProgram(const Program &p)
     prog = p;
     mem = p.seq;
     buf = p.buf;
+    if (p.p[P_AB_MODE] == 0 && p.seq32.gate[0] == 0 && p.seq32.gate[1] == 0 && (p.seq.bits[0] != 0 || p.seq.bits[1] != 0)) {
+        seedSeq32FromLegacy(p.seq, mem32);
+        buf32 = mem32;
+    } else {
+        mem32 = p.seq32;
+        buf32 = p.buf32;
+    }
     for (int i = 0; i < NPARAM; i++) d->k[i].t = (float)prog.p[i];
     setCables(p.cab);
     d->head[0] = d->head[1] = 0;
+    d->head32[0] = d->head32[1] = 0;
     d->fresh = true;
+    d->freshBar = true;
+    d->fresh32 = true;
+    d->barPh = 0.0f;
+    d->secPh = 0.0f;
+    d->abCycle = 0;
+    d->curSection = 0;
+    d->eg2GateMul = 1.0f;
     d->wake = true;
 }
 
@@ -409,13 +491,26 @@ void Engine::setParam(int p, int v)
 {
     if (p < 0 || p >= NPARAM) return;
     bool wasRun = d->running();
+    v = std::clamp(v, PARAMS[p].lo, PARAMS[p].hi);
     prog.p[p] = (int16_t)v;
     d->k[p].t = (float)v;
     if (p == P_CHAIN || p == P_LEN1 || p == P_LEN2) {
         for (int s = 0; s < 2; s++) d->head[s] = d->head[s] % std::max(1, d->span(s));
         d->chainOfs = 0;
     }
-    if (!wasRun && d->running()) d->fresh = true;   /* a start plays the current bit first */
+    if (p == P_AB_MODE) {
+        d->fresh32 = true;
+        d->secPh = 0.0f;
+        d->abCycle = 0;
+    }
+    if (p == P_GROOVE || p == P_GROOVE_DEPTH) {
+        if (!d->grooveActive()) d->eg2GateMul = 1.0f;
+    }
+    if (!wasRun && d->running()) {
+        d->fresh = true;   /* a start plays the current bit first */
+        d->freshBar = true;
+        d->fresh32 = true;
+    }
     d->wake = true;
 }
 
@@ -436,7 +531,26 @@ void Engine::noteOn(int note, float vel)
     if (D.nHeld < 16) D.held[D.nHeld++] = note;
     D.transpose = note - 60;
     D.kbdOct = (float)(note - 60) / 12.0f;
-    if (!D.running()) {
+    if (D.P(P_REC) && D.abMode() && D.running()) {
+        int sec = 0, secStart = 0, secLen = 16;
+        abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), sec, secStart, secLen);
+        const float exact = D.secPh * (float)secLen;
+        const int nearest = (int)std::floor(exact + 0.5f);
+        const float delta = clampf(exact - (float)nearest, -0.5f, 0.5f);
+        const int localIdx = ((nearest % secLen) + secLen) % secLen;
+        const int slot = (secStart + localIdx) & 31;
+        const int tr = D.recTrack ? 1 : 0;
+        mem32.setGate(tr, slot, true);
+        mem32.cv[tr][slot] = (int16_t)std::clamp((int)std::lround((note - 60) * (200.0f / 12.0f)), -1000, 1000);
+        mem32.micro[tr][slot] = (int16_t)std::clamp((int)std::lround(delta * 1000.0f), -500, 500);
+        mem32.vel[tr][slot] = (uint8_t)std::clamp((int)std::lround(vel * 127.0f), 1, 127);
+        mem32.gateLen[tr][slot] = 50;
+        D.recActiveNote = note;
+        D.recActiveSlot = slot;
+        D.recHeldSamples = 0;
+        D.eg1.trig(0.35f + 0.65f * vel);
+        D.eg2.trig(0.35f + 0.65f * vel);
+    } else if (!D.running()) {
         D.eg1.trig(0.35f + 0.65f * vel);
         D.eg2.trig(0.35f + 0.65f * vel);
     }
@@ -445,6 +559,14 @@ void Engine::noteOn(int note, float vel)
 void Engine::noteOff(int note)
 {
     Impl &D = *d;
+    if (D.recActiveNote == note && D.recActiveSlot >= 0) {
+        const float stepsHeld = (float)D.recHeldSamples / std::max(64.0f, D.lastStepSamples);
+        const int tr = D.recTrack ? 1 : 0;
+        mem32.gateLen[tr][D.recActiveSlot & 31] = (uint8_t)std::clamp((int)std::lround(stepsHeld * 100.0f), 10, 200);
+        D.recActiveNote = -1;
+        D.recActiveSlot = -1;
+        D.recHeldSamples = 0;
+    }
     for (int i = 0; i < D.nHeld; i++)
         if (D.held[i] == note) {
             D.held[i] = D.held[--D.nHeld];
@@ -456,11 +578,13 @@ void Engine::noteOff(int note)
     }
 }
 void Engine::cutoffCC(float v) { d->cc74 = (v - 0.5f) * 4.0f; }
-void Engine::allOff() { d->nHeld = 0; }
+void Engine::allOff() { d->nHeld = 0; d->recActiveNote = -1; d->recActiveSlot = -1; }
 void Engine::panic()
 {
     Impl &D = *d;
     D.nHeld = 0;
+    D.recActiveNote = -1;
+    D.recActiveSlot = -1;
     D.eg1 = Eg{};
     D.eg2 = Eg{};
     D.vcf = Svf{};
@@ -494,9 +618,9 @@ void Engine::button(Button b, int s)
             if (!D.chained()) D.step(1, f);
         }
         break;
-    case B_BUFFER_SAVE: buf = mem; break;
-    case B_RECALL: mem = buf; break;
-    case B_CLEAR: mem = SeqMem{}; D.chainOfs = 0; break;
+    case B_BUFFER_SAVE: buf = mem; buf32 = mem32; break;
+    case B_RECALL: mem = buf; mem32 = buf32; break;
+    case B_CLEAR: mem = SeqMem{}; mem32 = Seq32{}; D.chainOfs = 0; break;
     case B_LEN: lenReq[s] = D.len(s) <= 1 ? 8 : D.len(s) - 1; break;
     case B_LEN_RESET: lenReq[s] = 8; break;
     case B_SHIFT: {
@@ -553,6 +677,37 @@ void Engine::setCell(int what, int seq, int c, int v)
     d->wake = true;
 }
 
+void Engine::setCell32(int what, int seq, int step, int v)
+{
+    if (seq < 0 || seq > 1 || step < 0 || step >= NSTEP32) return;
+    switch (what) {
+    case CELL_CV: mem32.cv[seq][step] = (int16_t)std::clamp(v, -1000, 1000); break;
+    case CELL_LOCK: mem32.setLock(seq, step, v != 0); break;
+    case CELL_SKIP: mem32.skip[seq][step] = (uint8_t)std::clamp(v, 0, 100); break;
+    case CELL_RAT: mem32.rat[seq][step] = (uint8_t)std::clamp(v, 0, 3); break;
+    case CELL_BIT: mem32.setGate(seq, step, v != 0); break;
+    case CELL_MICRO: mem32.micro[seq][step] = (int16_t)std::clamp(v, -500, 500); break;
+    case CELL_VEL: mem32.vel[seq][step] = (uint8_t)std::clamp(v, 0, 127); break;
+    case CELL_GATELEN: mem32.gateLen[seq][step] = (uint8_t)std::clamp(v, 0, 200); break;
+    default: break;
+    }
+    d->wake = true;
+}
+
+void Engine::setSeq32(const Seq32 &s)
+{
+    mem32 = s;
+    d->wake = true;
+}
+
+void Engine::setRecTrack(int s) { d->recTrack = s ? 1 : 0; }
+
+void Engine::setGrooveDepthPreset(int idx)
+{
+    if (idx < 0 || idx >= NGROOVE_PRESET) return;
+    setParam(P_GROOVE_DEPTH, GROOVE_DEPTH_PRESETS[idx]);
+}
+
 /* a cell's voltage as the sequencer sends it (CV RANGE, the polarity, the quantizer; no keyboard): volts */
 float Engine::cellVolts(const Program &p, const SeqMem &m, int seq, int c)
 {
@@ -562,18 +717,21 @@ float Engine::cellVolts(const Program &p, const SeqMem &m, int seq, int c)
     float v = m.cv[seq][c] * 0.005f * r;
     if (p.p[P_UNIPOLAR]) v = (v + 5.0f * r) * 0.5f;
     int q = p.p[P_QUANT];
-    if (q > 0 && q < NSCALE) {
-        float semis = v * 12.0f;
-        int base = (int)std::floor(semis), best = base;
-        float bestD = 1e9f;
-        for (int k = base - 6; k <= base + 6; k++) {
-            int pc = ((k % 12) + 12) % 12;
-            if (!((SCALE_SET[q] >> pc) & 1)) continue;
-            float dd = std::fabs((float)k - semis);
-            if (dd < bestD) { bestD = dd; best = k; }
-        }
-        v = (float)best / 12.0f;
-    }
+    if (q > 0 && q < NSCALE)
+        v = quantizeVolts(v, q, 0);
+    return v;
+}
+
+float Engine::cellVolts32(const Program &p, const Seq32 &m, int seq, int step)
+{
+    seq = seq ? 1 : 0;
+    step &= 31;
+    float r = std::pow(p.p[seq ? P_RANGE2 : P_RANGE1] * 0.001f, 1.6f);
+    float v = m.cv[seq][step] * 0.005f * r;
+    if (p.p[P_UNIPOLAR]) v = (v + 5.0f * r) * 0.5f;
+    int q = p.p[P_QUANT];
+    if (q > 0 && q < NSCALE)
+        v = quantizeVolts(v, q, 0);
     return v;
 }
 
@@ -592,7 +750,14 @@ void Engine::host(bool playing, double ppq, double bpm)
     D.hostBpm = bpm > 1.0 ? bpm : 120.0;
     if (playing && !D.hostWas && D.P(P_CLOCK) != CK_INT) {
         D.head[0] = D.head[1] = 0;
+        D.head32[0] = D.head32[1] = 0;
         D.fresh = true;
+        D.freshBar = true;
+        D.fresh32 = true;
+        D.barPh = 0.0f;
+        D.secPh = 0.0f;
+        D.abCycle = 0;
+        D.curSection = 0;
         D.hostStep = -1;
     }
     D.hostWas = playing;
@@ -610,6 +775,9 @@ int Engine::writeHead(int s) const
     d->cell(s, d->writeCell(s), cs, cb);
     return cs * 8 + cb;
 }
+int Engine::playHead32(int s) const { return d->head32[s ? 1 : 0]; }
+int Engine::activeSection() const { return d->curSection; }
+float Engine::sectionPhase() const { return d->secPh; }
 float Engine::seqCv(int s) const { return d->cvOut[s ? 1 : 0]; }
 float Engine::led(int what) const
 {
@@ -650,13 +818,34 @@ void Engine::render(float *L, float *R, int n)
     float show[NOUT] = {};
     /* what changes slowly: worked out once a block */
     auto decOf = [&](int p) { return std::exp(-6.9f / (0.01f * std::pow(600.0f, D.kn(p)) * sro)); };
-    const float dec1 = decOf(P_EG1_DEC), dec2 = decOf(P_EG2_DEC);
+    const float dec1 = decOf(P_EG1_DEC);
+    D.refreshDec2(D.eg2GateMul);
     const float tempoInc = 15.0f * std::pow(40.0f, D.kn(P_TEMPO)) / 15.0f / sro;
     const float toneK = D.kn(P_NOISE_TONE);
     const float nLpA = minf(0.9f, 2.0f * PI * 150.0f * std::pow(120.0f, minf(1.0f, toneK * 2.0f)) / sro);
     const float nHpA = minf(0.9f, 2.0f * PI * 20.0f * std::pow(250.0f, maxf(0.0f, toneK * 2.0f - 1.0f)) / sro);
     static const float LOG20 = std::log2(20.0f), LOG250 = std::log2(250.0f), LOG005 = std::log2(0.05f),
                        LOG26K = std::log2(26000.0f), LOG1000 = std::log2(1000.0f);
+
+    /* Phase 1: precompute Groove phases once per block */
+    const bool isAbMode = D.abMode();
+    const bool isGroove = D.grooveActive();
+    const int grvIdx = std::clamp((int)D.P(P_GROOVE), 0, NGROOVE - 1);
+    const float grvDepth = (float)D.P(P_GROOVE_DEPTH);
+    const float grvOverlap = D.kn(P_GROOVE_OVERLAP);
+    const float qAmt = D.kn(P_QUANT_AMT);
+
+    float groovePh16[16];
+    if (!isAbMode && isGroove)
+        computeGroovePhases(grvIdx, 16, grvDepth, grvOverlap, groovePh16);
+
+    int abSec = 0, abStart = 0, abLen = 16;
+    float groovePhAb[NSTEP32];
+    if (isAbMode) {
+        abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
+        D.curSection = abSec;
+        computeGroovePhases(grvIdx, abLen, grvDepth, grvOverlap, groovePhAb);
+    }
 
     /* the drift: a new target every 1.5-4 s, reached over about a second (VCO +-4 cents, MOD VCO +-6) */
     for (int o = 0; o < 2; o++) {
@@ -678,50 +867,176 @@ void Engine::render(float *L, float *R, int n)
             auto B = [&](int p) { return D.k[p].v * 0.002f; };
             std::copy(D.o, D.o + NOUT, D.oPrev);
 
-            /* ---- the clock */
-            float clockGate;
-            if (hostClock) {
-                if (D.hostPlaying) {
-                    long long st = (long long)std::floor(ppq / div + 1e-7);
-                    double fr = ppq / div - (double)st;
-                    D.hostGate = fr < 0.5 ? 5.0f : 0.0f;
-                    if (st != D.hostStep) { D.hostStep = st; D.hostGate = 5.0f; }
-                    ppq += ppqStep;
-                } else
-                    D.hostGate = 0.0f;
-                clockGate = D.hostGate;
+            /* ---- the clock & sequencers */
+            if (isAbMode) {
+                /* 32-step shared AB Loop with continuous-phase unquantized recording & 3D Groove */
+                float clockGate = D.grooveTrigLeft > 0 ? 5.0f : 0.0f;
+                if (D.grooveTrigLeft > 0) D.grooveTrigLeft--;
+                if (D.running()) {
+                    const float stepInc = hostClock ? (float)(ppqStep / std::max(1e-9, div)) : tempoInc;
+                    if (hostClock) ppq += ppqStep;
+                    D.lastStepSamples = stepInc > 1e-7f ? (1.0f / stepInc) : 4096.0f;
+                    if (D.recActiveNote >= 0 && D.recHeldSamples < (1 << 28)) D.recHeldSamples++;
+
+                    auto scanAb = [&](float a, float b, bool incStart) {
+                        float vFired[2] = {0.0f, 0.0f};
+                        float gateFired = 1.0f;
+                        bool anyGate = false;
+                        const int stepPer = std::max(64, (int)D.lastStepSamples);
+                        const float invLen = 1.0f / (float)abLen;
+                        for (int k = 0; k < abLen; k++) {
+                            if (phaseCrossed(a, b, groovePhAb[k], incStart)) {
+                                D.grooveTrigLeft = std::max(8, (int)(0.003f * sro));
+                                clockGate = 5.0f;
+                            }
+                            const int slot = (abStart + k) & 31;
+                            for (int s = 0; s < 2; s++) {
+                                const float rawPos = ((float)k + (float)mem32.micro[s][slot] * 0.001f) * invLen;
+                                float gPh = groovePhAb[k];
+                                const float diff = gPh - rawPos;
+                                if (diff > 0.5f) gPh -= 1.0f;
+                                else if (diff < -0.5f) gPh += 1.0f;
+                                const float trigPh = wrap01(rawPos * (1.0f - qAmt) + gPh * qAmt);
+                                if (phaseCrossed(a, b, trigPh, incStart)) {
+                                    D.head32[s] = slot;
+                                    D.corrupt32(s, slot);
+                                    D.cvOut[s] = D.seq32Volts(s, slot);
+                                    const int sk = mem32.skip[s][slot];
+                                    if (mem32.gateAt(s, slot) &&
+                                        (sk == 0 || (rndF(D.rng) * 0.5f + 0.5f) * 100.0f >= (float)sk)) {
+                                        D.trigLeft[s] = (int)(0.005f * sro);
+                                        const float recVel = mem32.vel[s][slot] > 0 ? (float)mem32.vel[s][slot] / 127.0f : 1.0f;
+                                        const float acc = grooveAccent(grvIdx, k, grvDepth);
+                                        vFired[s] = maxf(vFired[s], clampf(recVel * acc, 0.1f, 1.35f));
+                                        const float recGt = mem32.gateLen[s][slot] > 0 ? (float)mem32.gateLen[s][slot] * 0.01f : 1.0f;
+                                        gateFired = recGt * grooveGate(grvIdx, k, grvDepth);
+                                        anyGate = true;
+                                        const int r = std::min(3, (int)mem32.rat[s][slot]);
+                                        D.ratLeft[s] = r;
+                                        D.ratGap[s] = r > 0 ? std::max(64, stepPer / (r + 1)) : 0;
+                                        D.ratIn[s] = D.ratGap[s];
+                                    } else {
+                                        D.ratLeft[s] = 0;
+                                    }
+                                }
+                            }
+                        }
+                        if (anyGate) D.refreshDec2(gateFired);
+                        if (vFired[0] > 0.0f || vFired[1] > 0.0f) D.trigEgs(vFired[0], vFired[1]);
+                    };
+
+                    const float dPh = stepInc / (float)abLen;
+                    const float prevPh = D.secPh;
+                    const float nextPh = prevPh + dPh;
+                    if (nextPh < 1.0f) {
+                        scanAb(prevPh, nextPh, D.fresh32);
+                        D.secPh = nextPh;
+                        D.fresh32 = false;
+                    } else {
+                        scanAb(prevPh, 1.0f - 1e-7f, D.fresh32);
+                        D.secPh = nextPh - std::floor(nextPh);
+                        const AbRatioDef &ar = AB_RATIOS[std::clamp((int)D.P(P_AB_RATIO), 0, NAB_RATIO - 1)];
+                        const int totCyc = std::max(1, (int)ar.a + (int)ar.b);
+                        D.abCycle = (D.abCycle + 1) % totCyc;
+                        abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
+                        D.curSection = abSec;
+                        computeGroovePhases(grvIdx, abLen, grvDepth, grvOverlap, groovePhAb);
+                        scanAb(0.0f, D.secPh, true);
+                        D.fresh32 = false;
+                    }
+                }
+                D.o[O_CLOCK] = clockGate;
+                if (D.rising(2, D.in(I_FLIP1, 0.0f))) D.flip(0);
+                if (D.rising(3, D.in(I_FLIP2, 0.0f))) D.flip(1);
+                {
+                    float r = D.in(I_RESET, 0.0f);
+                    if (r > 1.0f && D.resetPrev <= 1.0f) {
+                        D.resetHeads();
+                        abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
+                        D.curSection = abSec;
+                    }
+                    D.resetPrev = r;
+                }
             } else {
-                D.clockPh += tempoInc;                     /* sixteenths */
-                if (D.clockPh >= 1.0f) D.clockPh -= 1.0f;
-                clockGate = D.clockPh < 0.5f ? 5.0f : 0.0f;
-            }
-            D.o[O_CLOCK] = clockGate;
-            float c1 = D.in(I_CLOCK1, clockGate), c2 = D.in(I_CLOCK2, c1);
-            bool e1 = D.rising(0, c1), e2 = D.rising(1, c2);
-            for (int s = 0; s < 2; s++) {
-                if (s ? e2 : e1) {
-                    if (D.since[s] > 16) D.per[s] = D.since[s];
-                    D.since[s] = 0;
-                } else if (D.since[s] < (1 << 28))
-                    D.since[s]++;
-            }
-            if (D.rising(2, D.in(I_FLIP1, 0.0f))) D.flip(0);
-            if (D.rising(3, D.in(I_FLIP2, 0.0f))) D.flip(1);
-            {
-                float r = D.in(I_RESET, 0.0f);
-                if (r > 1.0f && D.resetPrev <= 1.0f) D.resetHeads();
-                D.resetPrev = r;
-            }
-            if (D.running()) {
-                bool f1 = false, f2 = false;
-                if (D.chained()) {
-                    if (e1) { D.step(0, f1); D.fresh = false; }
+                /* Legacy 8-step / Chain mode, upgraded with optional 3D Groove clock */
+                float clockGate;
+                bool grooveHit = false;
+                if (isGroove) {
+                    if (D.running()) {
+                        const float prevBar = D.barPh;
+                        float curBar = prevBar;
+                        if (hostClock) {
+                            curBar = wrap01((float)(ppq / (std::max(1e-9, div) * 16.0)));
+                            ppq += ppqStep;
+                        } else {
+                            curBar += tempoInc * (1.0f / 16.0f);
+                            if (curBar >= 1.0f) curBar -= 1.0f;
+                        }
+                        for (int k = 0; k < 16; k++) {
+                            if (phaseCrossed(prevBar, curBar, groovePh16[k], D.freshBar)) {
+                                grooveHit = true;
+                                D.grooveTrigLeft = std::max(8, (int)(0.002f * sro));
+                                D.curGrooveAccent = grooveAccent(grvIdx, k, grvDepth);
+                                D.curGrooveGate = grooveGate(grvIdx, k, grvDepth);
+                            }
+                        }
+                        D.barPh = curBar;
+                        D.freshBar = false;
+                    }
+                    clockGate = D.grooveTrigLeft > 0 ? 5.0f : 0.0f;
+                    if (D.grooveTrigLeft > 0) D.grooveTrigLeft--;
+                } else if (hostClock) {
+                    if (D.hostPlaying) {
+                        long long st = (long long)std::floor(ppq / div + 1e-7);
+                        double fr = ppq / div - (double)st;
+                        D.hostGate = fr < 0.5 ? 5.0f : 0.0f;
+                        if (st != D.hostStep) { D.hostStep = st; D.hostGate = 5.0f; }
+                        ppq += ppqStep;
+                    } else
+                        D.hostGate = 0.0f;
+                    clockGate = D.hostGate;
                 } else {
-                    bool wasFresh = D.fresh;
-                    if (e1) D.step(0, f1);
-                    if (e2) { D.fresh = wasFresh; D.step(1, f2); }
-                    if (e1 || e2) D.fresh = false;
-                    if (f1 || f2) D.trigEgs(f1 ? 1.0f : 0.0f, f2 ? 1.0f : 0.0f);
+                    D.clockPh += tempoInc;                     /* sixteenths */
+                    if (D.clockPh >= 1.0f) D.clockPh -= 1.0f;
+                    clockGate = D.clockPh < 0.5f ? 5.0f : 0.0f;
+                }
+                D.o[O_CLOCK] = clockGate;
+                float c1 = D.in(I_CLOCK1, clockGate), c2 = D.in(I_CLOCK2, c1);
+                bool e1 = D.rising(0, c1), e2 = D.rising(1, c2);
+                /* Allow tightly-spaced overtaking flams to retrigger even if the previous 2ms pulse hasn't fallen */
+                if (grooveHit) {
+                    if (!D.patched(I_CLOCK1)) e1 = true;
+                    if (!D.patched(I_CLOCK2) && !D.patched(I_CLOCK1)) e2 = true;
+                }
+                for (int s = 0; s < 2; s++) {
+                    if (s ? e2 : e1) {
+                        if (D.since[s] > 16) D.per[s] = D.since[s];
+                        D.since[s] = 0;
+                    } else if (D.since[s] < (1 << 28))
+                        D.since[s]++;
+                }
+                if (D.rising(2, D.in(I_FLIP1, 0.0f))) D.flip(0);
+                if (D.rising(3, D.in(I_FLIP2, 0.0f))) D.flip(1);
+                {
+                    float r = D.in(I_RESET, 0.0f);
+                    if (r > 1.0f && D.resetPrev <= 1.0f) D.resetHeads();
+                    D.resetPrev = r;
+                }
+                if (D.running()) {
+                    bool f1 = false, f2 = false;
+                    if (D.chained()) {
+                        if (e1) { D.step(0, f1); D.fresh = false; }
+                    } else {
+                        bool wasFresh = D.fresh;
+                        if (e1) D.step(0, f1);
+                        if (e2) { D.fresh = wasFresh; D.step(1, f2); }
+                        if (e1 || e2) D.fresh = false;
+                        if (f1 || f2) {
+                            const float gAcc = isGroove ? D.curGrooveAccent : 1.0f;
+                            if (isGroove) D.refreshDec2(D.curGrooveGate);
+                            D.trigEgs(f1 ? gAcc : 0.0f, f2 ? gAcc : 0.0f);
+                        }
+                    }
                 }
             }
             for (int s = 0; s < 2; s++)
@@ -744,7 +1059,7 @@ void Engine::render(float *L, float *R, int n)
                 if (!eg2Patched) D.eg2.trig(1.0f);
             }
             if (D.rising(5, D.in(I_EG2_TRIG, 0.0f))) D.eg2.trig(1.0f);
-            float eg1 = D.eg1.tick(atk, dec1) * 8.0f, eg2 = D.eg2.tick(atk, dec2) * 8.0f;
+            float eg1 = D.eg1.tick(atk, dec1) * 8.0f, eg2 = D.eg2.tick(atk, D.dec2Eff) * 8.0f;
             D.o[O_EG1] = eg1;
             D.o[O_EG2] = eg2;
 

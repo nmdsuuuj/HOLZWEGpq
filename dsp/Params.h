@@ -5,6 +5,9 @@
  * settings). A program also keeps what is no knob: the two sequences (bits and voltages), the BUFFER and the patch
  * cables. */
 #pragma once
+#include "Groove.h"
+#include "Scales.h"
+#include "Seq32.h"
 #include <cstdint>
 #include <string>
 
@@ -12,7 +15,6 @@ namespace hw
 {
 enum Order { OR_PARALLEL, OR_VCW_VCF, OR_VCF_VCW, NORDER };
 enum ClockSrc { CK_INT, CK_HOST_4, CK_HOST_8, CK_HOST_16, CK_HOST_32, CK_HOST_8T, CK_HOST_16T, NCLOCK };
-constexpr int NSCALE = 16;
 
 enum Param {
     P_VCO_FREQ, P_VCO_EG1, P_VCO_SEQ1, P_MOD_FREQ, P_MOD_EG1, P_MOD_SEQ2, P_FM,
@@ -26,6 +28,10 @@ enum Param {
     /* HOLZWEG's own */
     P_CLOCK, P_KBD, P_RESET_RECALL, P_UNIPOLAR,
     P_SPACE, P_SPACE_ROOM, P_SPACE_TONE,
+    /* HOLZWEGpq Phase 1: 32-step AB Loop, Unquantized Rec, 3D World/Reggae Groove */
+    P_AB_MODE, P_STEP_LEN, P_AB_SPLIT, P_AB_RATIO,
+    P_FREEZE, P_REC, P_QUANT_AMT,
+    P_GROOVE, P_GROOVE_DEPTH, P_GROOVE_OVERLAP,
     NPARAM
 };
 
@@ -41,6 +47,8 @@ struct ParamDef {
 
 extern const ParamDef PARAMS[NPARAM];
 extern const char *const SCALE_NAME[NSCALE];
+extern const char *const GROOVE_NAME[NGROOVE];
+extern const char *const AB_RATIO_NAME[NAB_RATIO];
 extern const char *const ORDER_NAME[NORDER];
 extern const char *const CLOCK_NAME[NCLOCK];
 
@@ -77,6 +85,8 @@ struct Program {
     int16_t p[NPARAM];
     SeqMem seq;          /* the sequences as they are */
     SeqMem buf;          /* BUFFER: the saved ones */
+    Seq32 seq32;         /* 32-step shared AB Loop + unquantized recording memory */
+    Seq32 buf32;         /* 32-step saved buffer */
     Cable cab[NCABLE];
 };
 void programInit(Program &p);
