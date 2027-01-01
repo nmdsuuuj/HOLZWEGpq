@@ -43,9 +43,9 @@ inline mknob::Light lightAt(float x, float y)
 }
 /* the sizes: the big knobs' skirt, the small knobs, the jacks' nuts, the keys, the bit lights */
 constexpr float DB = 94, DS = 36;
-/* the silver panel's crisp dark charcoal silkscreen ink */
-inline const juce::Colour SILK_INK(0xff1d2026);
-inline const juce::Colour SILK_SUB(0xff4a505c);
+/* the silver panel's warm cocoa-charcoal silkscreen ink */
+inline const juce::Colour SILK_INK(0xff2e2a27);
+inline const juce::Colour SILK_SUB(0xff6f6760);
 /* the patch bay's grid as printed: (in: index into In, out: -1 - index into Out) */
 const int GRID[8][4] = {
     {I_VCO_VOCT, I_MVCO_SYNC, I_MVCO_VOCT, -1 - O_VCA},
@@ -132,8 +132,8 @@ constexpr float LEDU0 = 0.402f, LEDDU = 0.0198f, LEDV1 = 0.690f, LEDV2 = 0.854f;
 constexpr float PBU[4] = {0.831f, 0.873f, 0.915f, 0.957f};
 constexpr float PBV[8] = {0.129f, 0.232f, 0.333f, 0.436f, 0.538f, 0.641f, 0.745f, 0.848f};
 
-/* the cables' colours: as patch cables come, a little faded */
-const juce::uint32 CABLE_COL[] = {0xffd2372a, 0xffe7b52c, 0xff2f6fc2, 0xff3c9a4c, 0xffe0762a, 0xffd8d4cc, 0xff8d4fb0, 0xff2a2a2c};
+/* muted pastel-vintage patch cable colours */
+const juce::uint32 CABLE_COL[] = {0xffd98b7e, 0xffdfc086, 0xff81b5a8, 0xff8ec29c, 0xffdba182, 0xffcfc8be, 0xffb39ac4, 0xff6e6761};
 
 /* NIGHT: the studio dark, one warm desk lamp up to the left of the synth. Its light falls on everything alike - steel,
  * print, knobs, switches, jacks - so they sit in one picture; what glows by itself (the LEDs, the program window) is
@@ -792,26 +792,27 @@ public:
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(4.0f);
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.fillRoundedRectangle(r.translated(1.0f, 2.0f), 5.0f);
-        g.setColour(Colour(0xff070605));
+        g.setColour(Colour(0xff262220).withAlpha(0.36f));
+        g.fillRoundedRectangle(r.translated(1.0f, 1.8f), 5.0f);
+        g.setColour(Colour(0xff35302d));
         g.fillRoundedRectangle(r, 5.0f);
         if (!nightLook) paintText(g, r);
         drawGlass(g, r, 5.0f);
-        g.setColour(Colours::white.withAlpha(0.08f));
-        g.drawRoundedRectangle(r.expanded(1.0f), 6.0f, 1.0f);
+        g.setColour(Colour(0xff24201e).withAlpha(0.55f));
+        g.drawRoundedRectangle(r.expanded(0.5f), 5.5f, 1.0f);
     }
-    /* the letters and their glow (at night drawn by the panel, after the lamp's light) */
+    /* the letters and their gentle pastel salmon readout */
     void paintText(juce::Graphics &g, juce::Rectangle<float> r) const
     {
         using namespace juce;
         auto t = panel.windowText();
         g.setFont(font(Face::mono, 22.0f));
         auto tr = r.reduced(14.0f, 4.0f);
-        g.setColour(col::accent.withAlpha(0.18f));
-        for (auto o : {Point<float>(-0.8f, 0.0f), Point<float>(0.8f, 0.0f), Point<float>(0.0f, -0.8f), Point<float>(0.0f, 0.8f)})
+        const Colour salmon(0xffefa99c);
+        g.setColour(salmon.withAlpha(0.11f));
+        for (auto o : {Point<float>(-0.7f, 0.0f), Point<float>(0.7f, 0.0f), Point<float>(0.0f, -0.7f), Point<float>(0.0f, 0.7f)})
             g.drawFittedText(t, tr.translated(o.x, o.y).toNearestInt(), Justification::centredLeft, 1, 0.8f);
-        g.setColour(col::accent.interpolatedWith(Colours::white, 0.12f));
+        g.setColour(salmon);
         g.drawFittedText(t, tr.toNearestInt(), Justification::centredLeft, 1, 0.8f);
     }
     void poll() override
@@ -837,13 +838,13 @@ public:
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat().reduced(3.0f);
-        g.setColour(Colours::black.withAlpha(0.5f));
-        g.fillRoundedRectangle(r.translated(0.8f, 1.5f), 4.0f);
-        g.setGradientFill(ColourGradient(Colour(0xff2c2c30), r.getX(), r.getY(), Colour(0xff151517), r.getX(), r.getBottom(), false));
+        g.setColour(Colour(0xff231f1d).withAlpha(0.28f));
+        g.fillRoundedRectangle(r.translated(0.8f, 1.4f), 4.0f);
+        g.setGradientFill(ColourGradient(Colour(isMouseOver() ? 0xff5a5450 : 0xff4c4642), r.getX(), r.getY(), Colour(0xff3a3532), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 4.0f);
-        g.setColour(col::line.withAlpha(isMouseOver() ? 0.9f : 0.5f));
+        g.setColour(Colour(0xff2a2624).withAlpha(isMouseOver() ? 0.9f : 0.65f));
         g.drawRoundedRectangle(r, 4.0f, 1.0f);
-        g.setColour(col::legend);
+        g.setColour(Colour(0xfff1ece4));
         g.setFont(font(Face::label, 13.0f * LG));
         g.drawText(text, r, Justification::centred);
     }
@@ -1213,7 +1214,7 @@ void Panel::build()
     };
 
     /* ---- Top-half Voice Section Randomizers + STRICTLY SEPARATED Patch Bay Randomizer ---- */
-    const juce::Colour colRnd(0xff4da6ff), colPatch(0xffff9a3c), colSeq(0xff3de07a), colFx(0xffd066ff), colRed(0xffff4842);
+    const juce::Colour colRnd(0xff92c8c8), colPatch(0xffe6c38f), colSeq(0xff92d4bc), colFx(0xffc6add4), colRed(0xffe89c90);
     addPqKey({(int)X(0.140f), 10, 68, 22}, "RND OSC", colRnd, [this] { proc.randomizeSection(RND_OSC); say("RANDOMIZED OSC"); });
     addPqKey({(int)X(0.246f), 10, 68, 22}, "RND MIX", colRnd, [this] { proc.randomizeSection(RND_MIX_FOLD); say("RANDOMIZED MIX+FOLD"); });
     addPqKey({(int)X(0.436f), 10, 74, 22}, "RND FOLD", colRnd, [this] { proc.randomizeSection(RND_MIX_FOLD); say("RANDOMIZED MIX+FOLD"); });
@@ -1227,8 +1228,8 @@ void Panel::build()
     const int mxX = (int)X(0.168f), mxY = (int)Y(0.512f);
     static const char *const FNM[6] = {"STEP", "LEN", "PAT", "SNAP", "REC", "SHIFT"};
     const juce::Colour FCOL[6] = {
-        juce::Colour(0xff32c5ff), juce::Colour(0xff4c91ff), juce::Colour(0xff3de07a),
-        juce::Colour(0xffffb33a), juce::Colour(0xffff4842), juce::Colour(0xffd066ff)
+        juce::Colour(0xff92d4bc), juce::Colour(0xff93c5cc), juce::Colour(0xff9ed1a8),
+        juce::Colour(0xffe6c38f), juce::Colour(0xffe89c90), juce::Colour(0xffc6add4)
     };
     for (int f = 0; f < 6; f++) {
         addPqKey({mxX + f * 60, mxY, 57, 24}, FNM[f], FCOL[f],
@@ -1237,15 +1238,15 @@ void Panel::build()
     }
     /* Sub-bar: A/B section, SEQ1/2 target, BANK cycle, SAVE latch, AB32, FRZ, REC */
     const int sbY = mxY + 28;
-    addPqKey({mxX + 0, sbY, 48, 22}, "A", juce::Colour(0xff32c5ff),
+    addPqKey({mxX + 0, sbY, 48, 22}, "A", juce::Colour(0xff92d4bc),
              [this] { pqState.editSection ^= 1; },
              [this] { return pqState.editSection == 1; },
              [this] { return pqState.editSection ? juce::String("SEC B") : juce::String("SEC A"); });
-    addPqKey({mxX + 51, sbY, 48, 22}, "SEQ1", juce::Colour(0xffd270ff),
+    addPqKey({mxX + 51, sbY, 48, 22}, "SEQ1", juce::Colour(0xffeba295),
              [this] { pqState.editTrack ^= 1; proc.setRecTrack(pqState.editTrack); },
              [this] { return pqState.editTrack == 1; },
              [this] { return pqState.editTrack ? juce::String("SEQ2") : juce::String("SEQ1"); });
-    addPqKey({mxX + 102, sbY, 54, 22}, "B1", juce::Colour(0xffffb33a),
+    addPqKey({mxX + 102, sbY, 54, 22}, "B1", juce::Colour(0xffe6c38f),
              [this] {
                  if (pqState.matrixMode == 3) proc.activeSnapBank = (proc.activeSnapBank + 1) % NSNAP_BANKS;
                  else proc.activePatBank = (proc.activePatBank + 1) % NPAT_BANKS;
@@ -1258,10 +1259,10 @@ void Panel::build()
     addPqKey({mxX + 159, sbY, 52, 22}, "SAVE", colRed,
              [this] { pqState.saveArmed = !pqState.saveArmed; say(pqState.saveArmed ? "TAP PAT/SNAP PAD TO SAVE" : "SAVE CANCELLED"); },
              [this] { return pqState.saveArmed; });
-    addPqKey({mxX + 214, sbY, 48, 22}, "AB32", juce::Colour(0xff3de07a),
+    addPqKey({mxX + 214, sbY, 48, 22}, "AB32", juce::Colour(0xff9ed1a8),
              [this] { proc.setValue(P_AB_MODE, proc.value(P_AB_MODE) ? 0 : 1); touch(P_AB_MODE); },
              [this] { return proc.value(P_AB_MODE) != 0; });
-    addPqKey({mxX + 265, sbY, 45, 22}, "FRZ", juce::Colour(0xff38d9ff),
+    addPqKey({mxX + 265, sbY, 45, 22}, "FRZ", juce::Colour(0xff93c5cc),
              [this] { proc.setValue(P_FREEZE, proc.value(P_FREEZE) ? 0 : 1); touch(P_FREEZE); },
              [this] { return proc.value(P_FREEZE) != 0; });
     addPqKey({mxX + 313, sbY, 44, 22}, "REC", colRed,
@@ -1279,10 +1280,10 @@ void Panel::build()
 
     /* Utility & Sequencer Randomizer stack directly beside 4x4 Matrix */
     const int ux = mxX + 282, uy = sbY + 26;
-    addPqKey({ux, uy + 0,   75, 24}, "RESET",   juce::Colour(0xff9aa4b2), [this] { proc.button(Engine::B_RESET); say("RESET"); });
-    addPqKey({ux, uy + 27,  75, 24}, "CHAIN",   juce::Colour(0xff32c5ff), [this] { proc.setValue(P_CHAIN, proc.value(P_CHAIN) ? 0 : 1); touch(P_CHAIN); }, [this] { return proc.value(P_CHAIN) != 0; });
-    addPqKey({ux, uy + 54,  75, 24}, "BUF SAV", juce::Colour(0xffffb33a), [this] { proc.button(Engine::B_BUFFER_SAVE); say("BUFFER SAVED"); });
-    addPqKey({ux, uy + 81,  75, 24}, "BUF RCL", juce::Colour(0xffffb33a), [this] { proc.button(Engine::B_RECALL); say("BUFFER RECALLED"); });
+    addPqKey({ux, uy + 0,   75, 24}, "RESET",   juce::Colour(0xffcfc6bc), [this] { proc.button(Engine::B_RESET); say("RESET"); });
+    addPqKey({ux, uy + 27,  75, 24}, "CHAIN",   juce::Colour(0xff92d4bc), [this] { proc.setValue(P_CHAIN, proc.value(P_CHAIN) ? 0 : 1); touch(P_CHAIN); }, [this] { return proc.value(P_CHAIN) != 0; });
+    addPqKey({ux, uy + 54,  75, 24}, "BUF SAV", juce::Colour(0xffe6c38f), [this] { proc.button(Engine::B_BUFFER_SAVE); say("BUFFER SAVED"); });
+    addPqKey({ux, uy + 81,  75, 24}, "BUF RCL", juce::Colour(0xffe6c38f), [this] { proc.button(Engine::B_RECALL); say("BUFFER RECALLED"); });
     addPqKey({ux, uy + 108, 75, 24}, "RND GAT", colSeq, [this] { proc.randomizeSection(RND_SEQ_GATE); say("RANDOMIZED GATES"); });
     addPqKey({ux, uy + 135, 75, 24}, "RND PTC", colSeq, [this] { proc.randomizeSection(RND_SEQ_PITCH); say("RANDOMIZED PITCH"); });
     addPqKey({ux, uy + 162, 75, 24}, "RND XFM", colFx,  [this] { proc.randomizeSection(RND_SEQ_XFORM); say("RANDOMIZED XFORM"); });
@@ -1613,38 +1614,53 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     (void)sc;
     auto face = Rectangle<float>(CHEEK, 0, IW, (float)H);
 
-    /* ---- Brushed satin silver anodized aluminum face ---- */
+    /* ---- Brushed satin pastel-silver anodized face (calm sage-mint upper + warm blush-taupe lower deck) ---- */
     {
-        ColourGradient metal(Colour(0xffe2e4e8), face.getX(), 0.0f, Colour(0xffc3c7ce), face.getX(), (float)H, false);
-        metal.addColour(0.48, Colour(0xffd6d9df));
+        const float divY = Y(0.495f);
+        const float pbX = X(0.806f);
+
+        /* Base brushed neutral-warm silver (right patch bay & bottom bar) */
+        ColourGradient metal(Colour(0xffdfdbd6), face.getX(), 0.0f, Colour(0xffc9c4be), face.getX(), (float)H, false);
+        metal.addColour(0.50, Colour(0xffd5d0ca));
         g.setGradientFill(metal);
         g.fillRect(face);
+
+        /* Top-half Voice zone: whisper-soft calm pastel sage-mint silver */
+        ColourGradient upperTint(Colour(0xffd9e4de), face.getX(), 0.0f, Colour(0xffcdd9d2), face.getX(), divY, false);
+        g.setGradientFill(upperTint);
+        g.fillRect(Rectangle<float>(face.getX(), 0.0f, pbX - face.getX(), divY));
+
+        /* Lower Sequencer/Groove/Transform deck: whisper-soft complementary warm blush-taupe silver */
+        ColourGradient lowerTint(Colour(0xffe5dbd5), face.getX(), divY, Colour(0xffd7cbc4), face.getX(), Y(0.916f), false);
+        g.setGradientFill(lowerTint);
+        g.fillRect(Rectangle<float>(face.getX(), divY, pbX - face.getX(), Y(0.916f) - divY));
 
         /* Subtle horizontal brushed-aluminum hairline grain */
         juce::Random gr(2026);
         for (int y = 0; y < H; y += 2) {
-            const float a = 0.014f + 0.020f * gr.nextFloat();
-            g.setColour((gr.nextBool() ? Colours::white : Colours::black).withAlpha(a));
+            const float a = 0.012f + 0.016f * gr.nextFloat();
+            g.setColour((gr.nextBool() ? Colours::white : Colour(0xff2c2623)).withAlpha(a));
             g.fillRect(face.getX(), (float)y, face.getWidth(), 1.0f);
         }
-        /* Subtle studio sheen from upper-left lamp */
-        ColourGradient sheen(Colours::white.withAlpha(0.24f), X(0.32f), Y(0.18f), Colours::transparentWhite, X(0.95f), Y(0.95f), true);
+        /* Soft warm studio sheen from upper-left lamp */
+        ColourGradient sheen(Colour(0xfffffbf6).withAlpha(0.20f), X(0.32f), Y(0.18f), Colours::transparentWhite, X(0.95f), Y(0.95f), true);
         g.setGradientFill(sheen);
         g.fillRect(face);
-    }
 
-    /* Subtle machined hairline separator between top Voice section and lower Sequencer/Groove/Transform deck */
-    {
-        const float divY = Y(0.495f);
-        g.setColour(SILK_SUB.withAlpha(0.45f));
+        /* Subtle machined hairline separators */
+        g.setColour(SILK_SUB.withAlpha(0.42f));
         g.drawLine(X(0.012f), divY, X(0.798f), divY, 1.3f);
-        g.setColour(Colours::white.withAlpha(0.55f));
+        g.setColour(Colour(0xfffaf5ef).withAlpha(0.55f));
         g.drawLine(X(0.012f), divY + 1.3f, X(0.798f), divY + 1.3f, 1.0f);
-        /* Vertical hairline separating the 32-point Patch Bay */
-        const float pbX = X(0.806f);
-        g.setColour(SILK_SUB.withAlpha(0.45f));
+
+        g.setColour(SILK_SUB.withAlpha(0.36f));
+        g.drawLine(X(0.012f), Y(0.916f), X(0.798f), Y(0.916f), 1.1f);
+        g.setColour(Colour(0xfffaf5ef).withAlpha(0.48f));
+        g.drawLine(X(0.012f), Y(0.916f) + 1.1f, X(0.798f), Y(0.916f) + 1.1f, 0.9f);
+
+        g.setColour(SILK_SUB.withAlpha(0.42f));
         g.drawLine(pbX, 12.0f, pbX, Y(0.92f), 1.3f);
-        g.setColour(Colours::white.withAlpha(0.55f));
+        g.setColour(Colour(0xfffaf5ef).withAlpha(0.55f));
         g.drawLine(pbX + 1.3f, 12.0f, pbX + 1.3f, Y(0.92f), 1.0f);
     }
 

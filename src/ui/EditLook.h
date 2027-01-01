@@ -128,20 +128,20 @@ inline void dotText(juce::Graphics &g, const juce::String &t, juce::Rectangle<fl
         for (int k = 0; k < 35; k++)
             (gl[k] == '1' ? lit : off).addRectangle(cx + (float)(k % 5) * px * sx, y + (float)(k / 5) * px, dot * sx, dot);
     }
-    g.setColour(col.withAlpha(0.045f));
+    g.setColour(col.withAlpha(0.055f));
     g.fillPath(off);
-    if (!on) { g.setColour(col.withAlpha(0.3f)); g.fillPath(lit); return; }
-    g.setColour(col.withAlpha(0.16f));
-    g.strokePath(lit, juce::PathStrokeType(2.2f));
-    g.setColour(col.withAlpha(0.95f));
+    if (!on) { g.setColour(col.withAlpha(0.38f)); g.fillPath(lit); return; }
+    g.setColour(col.withAlpha(0.09f));
+    g.strokePath(lit, juce::PathStrokeType(1.8f));
+    g.setColour(col.withAlpha(0.94f));
     g.fillPath(lit);
 }
-/* a lit outline (a frame, a box) with its glow */
+/* a lit outline (a frame, a box) with a calm soft halo (no harsh halation) */
 inline void glowStroke(juce::Graphics &g, const juce::Path &p, juce::Colour col, float w)
 {
-    g.setColour(col.withAlpha(0.12f));
-    g.strokePath(p, juce::PathStrokeType(w + 3.5f));
-    g.setColour(col.withAlpha(0.9f));
+    g.setColour(col.withAlpha(0.08f));
+    g.strokePath(p, juce::PathStrokeType(w + 2.4f));
+    g.setColour(col.withAlpha(0.86f));
     g.strokePath(p, juce::PathStrokeType(w));
 }
 /* a section's frame: its title in a gap of the top line */
@@ -164,32 +164,32 @@ inline void frame(juce::Graphics &g, juce::Rectangle<float> r, const juce::Strin
     dotText(g, title, juce::Rectangle<float>(gx0 + 6.0f, r.getY() - th * 0.5f - 1.0f, tw + 2.0f, th + 2.0f), th, col, juce::Justification::centredLeft);
 }
 
-/* the glass behind it all: dark, a little lighter in the middle, a faint diagonal sheen */
+/* calm neutral warm brown-grey studio matte backdrop (zero harsh glare or halation) */
 inline void glass(juce::Graphics &g, float w, float h)
 {
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff17191c), w * 0.5f, h * 0.45f, juce::Colour(0xff0a0b0d), 0.0f, 0.0f, true));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff423c38), w * 0.5f, h * 0.45f, juce::Colour(0xff312c29), 0.0f, 0.0f, true));
     g.fillAll();
     juce::Path sheen;
     sheen.startNewSubPath(w * 0.5f, 0.0f); sheen.lineTo(w * 0.54f, 0.0f); sheen.lineTo(w * 0.43f, h); sheen.lineTo(w * 0.39f, h); sheen.closeSubPath();
-    g.setColour(juce::Colours::white.withAlpha(0.018f));
+    g.setColour(juce::Colours::white.withAlpha(0.016f));
     g.fillPath(sheen);
 }
-/* a lit box (a toggle, a cell): filled faintly when on */
+/* a lit box (a toggle, a cell): filled gently when on */
 inline void box(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour col, bool on, bool over = false, float cr = 4.0f)
 {
-    if (on) { g.setColour(col.withAlpha(0.16f)); g.fillRoundedRectangle(r, cr); }
+    if (on) { g.setColour(col.withAlpha(0.18f)); g.fillRoundedRectangle(r, cr); }
     juce::Path p;
     p.addRoundedRectangle(r, cr);
-    glowStroke(g, p, on ? col : col.withAlpha(over ? 0.55f : 0.28f), on ? 1.6f : 1.0f);
+    glowStroke(g, p, on ? col : col.withAlpha(over ? 0.62f : 0.34f), on ? 1.5f : 1.0f);
 }
-/* a lit block (a pulse, a bar): a soft glow round it, the middle nearly white */
+/* a lit block (a pulse, a bar): soft matte pastel fill with gentle warm core */
 inline void lit(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour col, float a = 1.0f)
 {
-    g.setColour(col.withAlpha(0.14f * a));
-    g.fillRoundedRectangle(r.expanded(2.5f), 3.0f);
-    g.setColour(col.withAlpha(0.9f * a));
+    g.setColour(col.withAlpha(0.11f * a));
+    g.fillRoundedRectangle(r.expanded(2.0f), 3.0f);
+    g.setColour(col.withAlpha(0.88f * a));
     g.fillRoundedRectangle(r, 2.0f);
-    g.setColour(col.interpolatedWith(juce::Colours::white, 0.45f).withAlpha(0.8f * a));
-    g.fillRoundedRectangle(r.reduced(r.getWidth() * 0.3f, r.getHeight() * 0.3f), 1.5f);
+    g.setColour(col.interpolatedWith(juce::Colour(0xfffff7ee), 0.32f).withAlpha(0.75f * a));
+    g.fillRoundedRectangle(r.reduced(r.getWidth() * 0.28f, r.getHeight() * 0.28f), 1.5f);
 }
 } // namespace editlook

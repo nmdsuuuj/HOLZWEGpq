@@ -20,7 +20,8 @@ constexpr float CX0 = 290.0f, CW = 112.0f;
 constexpr float BY = 572.0f, BH = 210.0f;
 constexpr float MOD_X = 16.0f, MOD_W = 1010.0f, EG_X = 1042.0f, EG_W = 560.0f, CAB_X = 1618.0f, CAB_W = 470.0f;
 
-const juce::Colour CY(0xff00d4ff), PU(0xffc04dff), AMB(0xffffb03a), YEL(0xffffd84a), TXT(0xffe9eef0), DIM(0xff7d8590);
+/* Calm pastel Mint Green & Salmon Pink palette over neutral warm brown-grey (zero halation) */
+const juce::Colour CY(0xff92d4bc), PU(0xffeba295), AMB(0xffe6c38f), YEL(0xffe9cf96), LAV(0xffc6add4), TXT(0xfff2ece4), DIM(0xffb5aba2);
 
 struct Mod { int p; const char *name; };
 const Mod MODS[] = {{P_VCO_EG1, "VCO EG"}, {P_VCO_SEQ1, "VCO SEQ1"}, {P_MOD_EG1, "MOD EG"}, {P_MOD_SEQ2, "MOD SEQ2"}, {P_FM, "FM"},
@@ -355,20 +356,21 @@ void EditView::render(juce::Graphics &g)
     const int stepLen = juce::jlimit(1, 32, P(P_STEP_LEN));
     for (int s = 0; s < 2; s++) {
         const float y = SF_Y[s];
-        frame(g, {SF_X, y, SF_W, SF_H}, "SEQ " + juce::String(s + 1) + (editSec ? "  [B]" : "  [A]"), CY);
+        const juce::Colour SC = s == 0 ? CY : PU;   /* SEQ 1: Mint Green, SEQ 2: Salmon Pink */
+        frame(g, {SF_X, y, SF_W, SF_H}, "SEQ " + juce::String(s + 1) + (editSec ? "  [B]" : "  [A]"), SC);
         const int len = abOn ? (editSec == 0 ? std::min(stepLen, splitPt) : std::min(stepLen, 32 - splitPt))
                              : juce::jlimit(1, 8, P(s ? P_LEN2 : P_LEN1));
-        box(g, rect(H_LEN, s), CY, false, over(H_LEN, s));
-        dotText(g, "LEN " + juce::String(len), rect(H_LEN, s).reduced(8.0f), 15.0f, CY);
-        box(g, rect(H_FLIP, s), CY, false, over(H_FLIP, s));
-        dotText(g, "FLIP", rect(H_FLIP, s).reduced(8.0f), 12.0f, CY, juce::Justification::centred, over(H_FLIP, s));
-        box(g, rect(H_SHIFT, s), CY, false, over(H_SHIFT, s));
-        dotText(g, "SHIFT", rect(H_SHIFT, s).reduced(8.0f), 12.0f, CY, juce::Justification::centred, over(H_SHIFT, s));
+        box(g, rect(H_LEN, s), SC, false, over(H_LEN, s));
+        dotText(g, "LEN " + juce::String(len), rect(H_LEN, s).reduced(8.0f), 15.0f, SC);
+        box(g, rect(H_FLIP, s), SC, false, over(H_FLIP, s));
+        dotText(g, "FLIP", rect(H_FLIP, s).reduced(8.0f), 12.0f, SC, juce::Justification::centred, over(H_FLIP, s));
+        box(g, rect(H_SHIFT, s), SC, false, over(H_SHIFT, s));
+        dotText(g, "SHIFT", rect(H_SHIFT, s).reduced(8.0f), 12.0f, SC, juce::Justification::centred, over(H_SHIFT, s));
         const int cp = s ? P_CORRUPT2 : P_CORRUPT1, rp = s ? P_RANGE2 : P_RANGE1;
-        segKnob(g, rect(H_CORRUPT, s), knobPos(cp, P(cp)), -2.4f, 2.4f, false, PU);
-        dotText(g, "CORRUPT", rect(H_CORRUPT, s).withY(rect(H_CORRUPT, s).getBottom() + 6.0f).withHeight(12.0f).expanded(30.0f, 0.0f), 10.0f, PU);
-        segKnob(g, rect(H_RANGE, s), knobPos(rp, P(rp)), -2.4f, 2.4f, false, CY);
-        dotText(g, "RANGE", rect(H_RANGE, s).withY(rect(H_RANGE, s).getBottom() + 6.0f).withHeight(12.0f).expanded(30.0f, 0.0f), 10.0f, CY);
+        segKnob(g, rect(H_CORRUPT, s), knobPos(cp, P(cp)), -2.4f, 2.4f, false, LAV);
+        dotText(g, "CORRUPT", rect(H_CORRUPT, s).withY(rect(H_CORRUPT, s).getBottom() + 6.0f).withHeight(12.0f).expanded(30.0f, 0.0f), 10.0f, LAV);
+        segKnob(g, rect(H_RANGE, s), knobPos(rp, P(rp)), -2.4f, 2.4f, false, SC);
+        dotText(g, "RANGE", rect(H_RANGE, s).withY(rect(H_RANGE, s).getBottom() + 6.0f).withHeight(12.0f).expanded(30.0f, 0.0f), 10.0f, SC);
 
         const int ph8 = proc.playHead[s].load(), ph32 = proc.playHead32[s].load();
         for (int c = 0; c < 16; c++) {
@@ -377,36 +379,36 @@ void EditView::render(juce::Graphics &g)
             const bool used = c < len;
             const bool play = running && (abOn ? (ph32 == slot) : (!editSec && ph8 == s * 8 + c));
             const juce::Rectangle<float> cellR(x + 2.0f, y + 14.0f, CW - 4.0f, SF_H - 22.0f);
-            if (play) box(g, cellR, PU, true, false, 5.0f);
-            else if (!used) { g.setColour(juce::Colours::black.withAlpha(0.35f)); g.fillRoundedRectangle(cellR, 5.0f); }
+            if (play) box(g, cellR, AMB, true, false, 5.0f);
+            else if (!used) { g.setColour(juce::Colour(0xff262220).withAlpha(0.42f)); g.fillRoundedRectangle(cellR, 5.0f); }
             const bool on = m32.gateAt(s, slot);
-            const float a = used ? 1.0f : 0.42f;
-            box(g, rect(H_GATE, s, c), CY.withMultipliedAlpha(a), on, over(H_GATE, s, c));
-            if (on) lit(g, rect(H_GATE, s, c).reduced(6.0f, 6.0f), CY, a);
+            const float a = used ? 1.0f : 0.45f;
+            box(g, rect(H_GATE, s, c), SC.withMultipliedAlpha(a), on, over(H_GATE, s, c));
+            if (on) lit(g, rect(H_GATE, s, c).reduced(6.0f, 6.0f), SC, a);
             const float v = Engine::cellVolts32(prog, m32, s, slot);
             dotText(g, juce::String(slot + 1) + " " + noteOf(v), {x + 6.0f, y + 50.0f, CW - 12.0f, 18.0f}, 12.0f,
-                    CY.withMultipliedAlpha(a), juce::Justification::centred, on);
+                    SC.withMultipliedAlpha(a), juce::Justification::centred, on);
             /* the swipeable voltage bar, from the middle */
             auto br = rect(H_CV, s, c);
-            g.setColour(CY.withAlpha(0.06f));
+            g.setColour(SC.withAlpha(0.08f));
             g.fillRoundedRectangle(br, 3.0f);
-            g.setColour(CY.withAlpha(over(H_CV, s, c) ? 0.6f : 0.22f));
+            g.setColour(SC.withAlpha(over(H_CV, s, c) ? 0.65f : 0.28f));
             g.drawRoundedRectangle(br, 3.0f, 1.0f);
             const float mid = br.getCentreY(), hh = br.getHeight() * 0.5f * (float)m32.cv[s][slot] / 1000.0f;
-            g.setColour(DIM.withAlpha(0.5f));
+            g.setColour(DIM.withAlpha(0.55f));
             g.fillRect(br.getX() - 3.0f, mid - 0.5f, br.getWidth() + 6.0f, 1.0f);
             if (std::abs(m32.cv[s][slot]) > 4)
-                lit(g, {br.getX() + 5.0f, juce::jmin(mid, mid - hh), br.getWidth() - 10.0f, std::abs(hh)}, CY, (on ? 0.95f : 0.45f) * a);
+                lit(g, {br.getX() + 5.0f, juce::jmin(mid, mid - hh), br.getWidth() - 10.0f, std::abs(hh)}, SC, (on ? 0.94f : 0.48f) * a);
             /* LOCK, ratchets, chance */
             const bool lk = m32.lockAt(s, slot);
             box(g, rect(H_LOCK, s, c), YEL, lk, over(H_LOCK, s, c));
             dotText(g, "LCK", rect(H_LOCK, s, c).reduced(3.0f), 9.5f, YEL, juce::Justification::centred, lk);
             const int rt = m32.rat[s][slot];
-            box(g, rect(H_RAT, s, c), CY, rt > 0, over(H_RAT, s, c));
-            dotText(g, juce::String(rt + 1) + "X", rect(H_RAT, s, c).reduced(3.0f), 9.5f, CY, juce::Justification::centred, rt > 0);
+            box(g, rect(H_RAT, s, c), SC, rt > 0, over(H_RAT, s, c));
+            dotText(g, juce::String(rt + 1) + "X", rect(H_RAT, s, c).reduced(3.0f), 9.5f, SC, juce::Justification::centred, rt > 0);
             const int ch = 100 - m32.skip[s][slot];
-            segKnob(g, rect(H_CHANCE, s, c), (float)ch / 100.0f, -2.4f, 2.4f, false, CY.withMultipliedAlpha(a));
-            dotText(g, juce::String(ch) + "%", {x + 54.0f, y + 186.0f, 52.0f, 14.0f}, 9.5f, ch < 100 ? CY : DIM);
+            segKnob(g, rect(H_CHANCE, s, c), (float)ch / 100.0f, -2.4f, 2.4f, false, SC.withMultipliedAlpha(a));
+            dotText(g, juce::String(ch) + "%", {x + 54.0f, y + 186.0f, 52.0f, 14.0f}, 9.5f, ch < 100 ? SC : DIM);
         }
     }
 

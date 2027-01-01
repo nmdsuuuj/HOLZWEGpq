@@ -37,20 +37,20 @@ public:
         auto r = getLocalBounds().toFloat().reduced(1.5f);
         const bool lit = isLit ? isLit() : false;
         const bool hov = isMouseOver();
-        g.setColour(Colours::black.withAlpha(0.28f));
-        g.fillRoundedRectangle(r.translated(0.6f, 1.4f), 3.5f);
+        g.setColour(Colour(0xff231f1d).withAlpha(0.24f));
+        g.fillRoundedRectangle(r.translated(0.6f, 1.3f), 3.5f);
         if (lit) {
-            g.setGradientFill(ColourGradient(accent.brighter(0.22f), r.getX(), r.getY(),
-                                             accent.darker(0.22f), r.getX(), r.getBottom(), false));
+            g.setGradientFill(ColourGradient(accent.brighter(0.10f), r.getX(), r.getY(),
+                                             accent.darker(0.12f), r.getX(), r.getBottom(), false));
         } else {
-            g.setGradientFill(ColourGradient(Colour(hov ? 0xff444850 : 0xff353940), r.getX(), r.getY(),
-                                             Colour(0xff202328), r.getX(), r.getBottom(), false));
+            g.setGradientFill(ColourGradient(Colour(hov ? 0xff5a5450 : 0xff4c4743), r.getX(), r.getY(),
+                                             Colour(0xff3c3734), r.getX(), r.getBottom(), false));
         }
         g.fillRoundedRectangle(r, 3.5f);
-        g.setColour(lit ? accent.brighter(0.55f) : Colour(0xff14161a).withAlpha(0.75f));
+        g.setColour(lit ? accent.darker(0.28f) : Colour(0xff2c2826).withAlpha(0.72f));
         g.drawRoundedRectangle(r, 3.5f, 1.0f);
         const String shown = textFn ? textFn() : text;
-        g.setColour(lit ? Colour(0xff101215) : Colour(0xffeef1f5));
+        g.setColour(lit ? Colour(0xff2a2523) : Colour(0xfff1ece5));
         g.setFont(rvui::font(rvui::Face::label, juce::jlimit(9.5f, 12.5f, r.getHeight() * 0.52f)));
         g.drawFittedText(shown, r.reduced(3.0f, 1.0f).toNearestInt(), Justification::centred, 1, 0.78f);
     }
@@ -80,9 +80,9 @@ public:
     {
         using namespace juce;
         auto b = getLocalBounds().toFloat().reduced(1.0f);
-        g.setColour(Colour(0xff23262c));
+        g.setColour(Colour(0xff383330));
         g.fillRoundedRectangle(b, 4.0f);
-        g.setColour(Colour(0xff121418));
+        g.setColour(Colour(0xff282422));
         g.drawRoundedRectangle(b, 4.0f, 1.0f);
 
         const int cur = proc.value(hw::P_GROOVE_DEPTH);
@@ -92,14 +92,14 @@ public:
             auto r = Rectangle<float>(b.getX() + (float)i * cw, b.getY(), cw, b.getHeight()).reduced(1.5f);
             const bool active = cur == hw::GROOVE_DEPTH_PRESETS[i];
             if (active) {
-                const Colour c = i == 3 ? Colour(0xffc9cfd6) : (i < 3 ? Colour(0xff3aa7e8) : Colour(0xffe8882e));
+                const Colour c = i == 3 ? Colour(0xffe6dfd6) : (i < 3 ? Colour(0xff8ecfb8) : Colour(0xffeaa092));
                 g.setColour(c);
                 g.fillRoundedRectangle(r, 3.0f);
-                g.setColour(Colour(0xff111316));
+                g.setColour(Colour(0xff2a2523));
             } else {
-                g.setColour(Colour(0xff32363e));
+                g.setColour(Colour(0xff4a4440));
                 g.fillRoundedRectangle(r, 3.0f);
-                g.setColour(Colour(0xffcfd4dc));
+                g.setColour(Colour(0xffe3dcd3));
             }
             g.setFont(rvui::font(rvui::Face::label, 10.5f));
             g.drawFittedText(LBL[i], r.toNearestInt(), Justification::centred, 1, 0.8f);
@@ -128,9 +128,9 @@ public:
     {
         using namespace juce;
         auto full = getLocalBounds().toFloat().reduced(1.0f);
-        g.setColour(Colour(0xff181b20));
+        g.setColour(Colour(0xff37322f));
         g.fillRoundedRectangle(full, 5.0f);
-        g.setColour(Colour(0xff0e1014));
+        g.setColour(Colour(0xff272321));
         g.drawRoundedRectangle(full, 5.0f, 1.2f);
 
         const float padX = 5.0f;
@@ -150,7 +150,7 @@ public:
         const bool isRunning = proc.value(hw::P_RUN) != 0 || proc.led[3].load() > 0.5f;
 
         /* Top mini timeline: Groove & Transformed Firework/Slice event dots + live phase cursor */
-        g.setColour(Colour(0xff0f1319));
+        g.setColour(Colour(0xff2d2926));
         g.fillRoundedRectangle(dotBand, 2.5f);
         const int grv = juce::jlimit(0, hw::NGROOVE - 1, proc.value(hw::P_GROOVE));
         const float gDepth = (float)proc.value(hw::P_GROOVE_DEPTH);
@@ -159,7 +159,7 @@ public:
         hw::computeGroovePhases(grv, std::max(1, activeLen), gDepth, gOv, gPh);
         for (int k = 0; k < activeLen; k++) {
             const float x = dotBand.getX() + gPh[k] * dotBand.getWidth();
-            g.setColour(Colour((k & 3) == 0 ? 0xff62748e : 0xff3c4758));
+            g.setColour(Colour((k & 3) == 0 ? 0xff7c736b : 0xff544d47));
             g.drawVerticalLine((int)std::lround(x), dotBand.getY() + 2.0f, dotBand.getBottom() - 2.0f);
         }
         const hw::TransformedTrack tt = proc.xformShown(tr);
@@ -167,25 +167,25 @@ public:
             const float x = dotBand.getX() + tt.ev[i].phase * dotBand.getWidth();
             const float yNorm = juce::jlimit(0.0f, 1.0f, 0.5f - tt.ev[i].volts * 0.14f);
             const float y = dotBand.getY() + 3.0f + yNorm * (dotBand.getHeight() - 6.0f);
-            const Colour dc = tt.ev[i].layer ? Colour(0xffffa03c) : Colour(0xff3ce0ff);
-            g.setColour(dc.withAlpha(0.32f));
-            g.fillEllipse(x - 4.2f, y - 4.2f, 8.4f, 8.4f);
+            const Colour dc = tt.ev[i].layer ? Colour(0xffeba295) : Colour(0xff92d4bc);
+            g.setColour(dc.withAlpha(0.24f));
+            g.fillEllipse(x - 4.0f, y - 4.0f, 8.0f, 8.0f);
             g.setColour(dc);
-            g.fillEllipse(x - 2.5f, y - 2.5f, 5.0f, 5.0f);
+            g.fillEllipse(x - 2.4f, y - 2.4f, 4.8f, 4.8f);
         }
         if (isRunning && proc.activeSection.load() == state.editSection) {
             const float cx = dotBand.getX() + proc.sectionPhase.load() * dotBand.getWidth();
-            g.setColour(Colours::white.withAlpha(0.85f));
+            g.setColour(Colour(0xfff5efe7).withAlpha(0.85f));
             g.drawVerticalLine((int)std::lround(cx), dotBand.getY(), dotBand.getBottom());
         }
 
         /* Center zero line in pitch multi-slider */
         const float midY = barBand.getCentreY();
-        g.setColour(Colour(0xff353c48));
+        g.setColour(Colour(0xff5e5751));
         g.drawHorizontalLine((int)std::lround(midY), barBand.getX(), barBand.getRight());
 
-        /* 16 steps: swipeable Gate strip + swipeable Pitch bars */
-        const Colour barCol = tr == 0 ? Colour(0xff32c5ff) : Colour(0xffd270ff);
+        /* 16 steps: swipeable Gate strip + swipeable Pitch bars (SEQ1=Mint, SEQ2=Salmon) */
+        const Colour barCol = tr == 0 ? Colour(0xff92d4bc) : Colour(0xffeba295);
         for (int i = 0; i < 16; i++) {
             const int slot = (secOfs + i) & 31;
             const bool inLen = i < activeLen;
@@ -195,27 +195,27 @@ public:
 
             /* Gate pad */
             auto gr = Rectangle<float>(x0 + 1.5f, gateBand.getY(), colW - 3.0f, gateBand.getHeight());
-            g.setColour(isPlay ? Colours::white : (gateOn ? barCol.withAlpha(inLen ? 0.92f : 0.35f) : Colour(inLen ? 0xff2b303a : 0xff1f232a)));
+            g.setColour(isPlay ? Colour(0xfff5efe7) : (gateOn ? barCol.withAlpha(inLen ? 0.92f : 0.38f) : Colour(inLen ? 0xff49433f : 0xff3b3633)));
             g.fillRoundedRectangle(gr, 2.0f);
             if ((i & 3) == 0) {
-                g.setColour(Colours::white.withAlpha(0.28f));
+                g.setColour(Colour(0xfff5efe7).withAlpha(0.24f));
                 g.drawRoundedRectangle(gr, 2.0f, 0.8f);
             }
 
             /* Pitch bar */
             auto br = Rectangle<float>(x0 + 2.0f, barBand.getY(), colW - 4.0f, barBand.getHeight());
-            g.setColour(Colour(inLen ? ((i & 3) == 0 ? 0xff242933 : 0xff1e222a) : 0xff15181e));
+            g.setColour(Colour(inLen ? ((i & 3) == 0 ? 0xff443e3a : 0xff3e3835) : 0xff312c29));
             g.fillRoundedRectangle(br, 2.0f);
 
             const float norm = juce::jlimit(-1.0f, 1.0f, (float)m.cv[tr][slot] * 0.001f);
             const float yVal = midY - norm * (barBand.getHeight() * 0.46f);
             const float top = std::min(midY, yVal);
             const float h = std::max(2.5f, std::fabs(yVal - midY));
-            g.setColour(barCol.withAlpha(gateOn ? (inLen ? 0.95f : 0.40f) : 0.25f));
+            g.setColour(barCol.withAlpha(gateOn ? (inLen ? 0.92f : 0.42f) : 0.28f));
             g.fillRoundedRectangle(Rectangle<float>(br.getX() + 1.0f, top, br.getWidth() - 2.0f, h), 1.5f);
 
             if (isPlay) {
-                g.setColour(Colours::white.withAlpha(0.55f));
+                g.setColour(Colour(0xfff5efe7).withAlpha(0.60f));
                 g.drawRoundedRectangle(br, 2.0f, 1.2f);
             }
         }
@@ -295,9 +295,9 @@ public:
     {
         using namespace juce;
         auto b = getLocalBounds().toFloat().reduced(1.0f);
-        g.setColour(Colour(0xff191c22));
+        g.setColour(Colour(0xff37322f));
         g.fillRoundedRectangle(b, 5.0f);
-        g.setColour(Colour(0xff0d0f13));
+        g.setColour(Colour(0xff272321));
         g.drawRoundedRectangle(b, 5.0f, 1.2f);
 
         const float pad = 4.0f;
@@ -321,67 +321,67 @@ public:
         for (int idx = 0; idx < 16; idx++) {
             const int r = idx / 4, c = idx % 4;
             auto cell = Rectangle<float>(b.getX() + pad + (float)c * cw, b.getY() + pad + (float)r * ch, cw, ch).reduced(2.0f);
-            Colour ledCol(0xff303540);
+            Colour ledCol(0xff4e4844);
             bool bright = false;
             String lbl = String(idx + 1);
 
             switch (state.matrixMode) {
-            case 0: { /* STEP */
+            case 0: { /* STEP: Mint Green (SEQ1) / Salmon Pink (SEQ2) */
                 const int slot = (secOfs + idx) & 31;
                 const bool on = m.gateAt(tr, slot);
                 const bool isPlay = running && playSlot == slot;
-                if (isPlay) { ledCol = Colours::white; bright = true; }
-                else if (on) { ledCol = tr ? Colour(0xffc96cff) : Colour(0xff2ec4ff); bright = true; }
-                else if (m.lockAt(tr, slot)) { ledCol = Colour(0xff6b4b8a); }
+                if (isPlay) { ledCol = Colour(0xfff5efe7); bright = true; }
+                else if (on) { ledCol = tr ? Colour(0xffeba295) : Colour(0xff92d4bc); bright = true; }
+                else if (m.lockAt(tr, slot)) { ledCol = Colour(0xff78695a); }
                 break;
             }
             case 1: { /* LEN */
                 const int stepLen = proc.value(hw::P_STEP_LEN);
                 const int target = (state.editSection ? 16 : 0) + idx + 1;
-                if (target <= stepLen) { ledCol = Colour(0xff3e8ef7); bright = (target == stepLen); }
+                if (target <= stepLen) { ledCol = Colour(0xff93c5cc); bright = (target == stepLen); }
                 lbl = String(target);
                 break;
             }
             case 2: { /* PAT (16 x 4 banks) */
                 const bool used = proc.patternUsed(proc.activePatBank, idx);
                 const bool cur = proc.activePatSlot == idx;
-                if (state.saveArmed) { ledCol = Colour(0xffe0483e); bright = cur; }
-                else if (cur) { ledCol = Colour(0xff3de07a); bright = true; }
-                else if (used) { ledCol = Colour(0xff236c42); }
+                if (state.saveArmed) { ledCol = Colour(0xffe08e86); bright = cur; }
+                else if (cur) { ledCol = Colour(0xff95d1a6); bright = true; }
+                else if (used) { ledCol = Colour(0xff5b7362); }
                 lbl = "P" + String(idx + 1);
                 break;
             }
             case 3: { /* SNAP (16 x 8 banks) */
                 const bool used = proc.snapshotUsed(proc.activeSnapBank, idx);
                 const bool cur = proc.activeSnapSlot == idx;
-                if (state.saveArmed) { ledCol = Colour(0xffe0483e); bright = cur; }
-                else if (cur) { ledCol = Colour(0xffffb33a); bright = true; }
-                else if (used) { ledCol = Colour(0xff7d5720); }
+                if (state.saveArmed) { ledCol = Colour(0xffe08e86); bright = cur; }
+                else if (cur) { ledCol = Colour(0xffe6c38f); bright = true; }
+                else if (used) { ledCol = Colour(0xff7b6c55); }
                 lbl = "S" + String(idx + 1);
                 break;
             }
             case 4: { /* REC */
                 lbl = REC_LBL[idx];
-                if (idx == 0 && proc.value(hw::P_REC)) { ledCol = Colour(0xffff3b30); bright = true; }
-                else if (idx == 2 && proc.value(hw::P_FREEZE)) { ledCol = Colour(0xff38d9ff); bright = true; }
-                else ledCol = Colour(0xff3b3238);
+                if (idx == 0 && proc.value(hw::P_REC)) { ledCol = Colour(0xffe68a84); bright = true; }
+                else if (idx == 2 && proc.value(hw::P_FREEZE)) { ledCol = Colour(0xff92d4bc); bright = true; }
+                else ledCol = Colour(0xff554b47);
                 break;
             }
             case 5: { /* SHIFT live performance & phrase warp pads */
                 lbl = SHF_LBL[idx];
-                ledCol = (idx == 15) ? Colour(0xff523234) : Colour(0xff3d3054);
-                if (idx == 6 && proc.value(hw::P_SWAP_MODE) == 1) { ledCol = Colour(0xffd066ff); bright = true; }
-                if (idx == 7 && proc.value(hw::P_SWAP_MODE) == 2) { ledCol = Colour(0xffd066ff); bright = true; }
+                ledCol = (idx == 15) ? Colour(0xff6b5250) : Colour(0xff584f5c);
+                if (idx == 6 && proc.value(hw::P_SWAP_MODE) == 1) { ledCol = Colour(0xffc6add4); bright = true; }
+                if (idx == 7 && proc.value(hw::P_SWAP_MODE) == 2) { ledCol = Colour(0xffc6add4); bright = true; }
                 break;
             }
             default: break;
             }
 
-            g.setColour(bright ? ledCol : ledCol.darker(0.15f));
+            g.setColour(bright ? ledCol : ledCol.darker(0.08f));
             g.fillRoundedRectangle(cell, 3.5f);
-            g.setColour(bright ? Colours::white.withAlpha(0.7f) : Colour(0xff0f1116));
+            g.setColour(bright ? Colour(0xff3a3430).withAlpha(0.45f) : Colour(0xff272321));
             g.drawRoundedRectangle(cell, 3.5f, 1.0f);
-            g.setColour(bright ? Colour(0xff101216) : Colour(0xffdce2ea));
+            g.setColour(bright ? Colour(0xff2a2523) : Colour(0xffece6de));
             g.setFont(rvui::font(rvui::Face::label, 10.5f));
             g.drawFittedText(lbl, cell.reduced(1.5f).toNearestInt(), Justification::centred, 1, 0.78f);
         }
