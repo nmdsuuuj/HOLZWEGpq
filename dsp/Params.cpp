@@ -29,6 +29,11 @@ const char *const AB_RATIO_NAME[NAB_RATIO] = {
     AB_RATIOS[4].name, AB_RATIOS[5].name, AB_RATIOS[6].name,  AB_RATIOS[7].name,
     AB_RATIOS[8].name, AB_RATIOS[9].name, AB_RATIOS[10].name, AB_RATIOS[11].name,
 };
+const char *const COMBO_NAME[NCOMBO] = {
+    COMBOS[0].name, COMBOS[1].name, COMBOS[2].name,  COMBOS[3].name,
+    COMBOS[4].name, COMBOS[5].name, COMBOS[6].name,  COMBOS[7].name,
+    COMBOS[8].name, COMBOS[9].name, COMBOS[10].name, COMBOS[11].name,
+};
 const char *const ORDER_NAME[NORDER] = {"Parallel", "VCW > VCF", "VCF > VCW"};
 const char *const CLOCK_NAME[NCLOCK] = {"Internal", "Host 1/4", "Host 1/8", "Host 1/16", "Host 1/32", "Host 1/8T", "Host 1/16T"};
 const char *const OUT_NAME[NOUT] = {"VCA", "M VCO", "NOISE", "MIXER", "EG1", "EG2", "U MIX 1+2", "SEQ1 CV", "SEQ1 TRIG",
@@ -74,13 +79,28 @@ const ParamDef PARAMS[NPARAM] = {
     CH("groove", "Groove", NGROOVE, 0, GROOVE_NAME),
     {"groove_depth", "Groove Depth", -400, 400, 0, K_NUM, nullptr},
     KN("groove_overlap", "Groove Overlap", 0),
+    /* HOLZWEGpq Phase 2 */
+    {"time_warp", "Time Stretch", -200, 200, 0, K_NUM, nullptr},
+    BI("time_curve", "Rubber Curve", 0),
+    {"pitch_warp", "Pitch Fold", -400, 400, 100, K_NUM, nullptr},
+    CH("pitch_attract", "Pitch Attractor", NATTRACT, 0, ATTRACT_NAME),
+    CH("split_mode", "Phrase Split", NSPLIT, 0, SPLIT_NAME),
+    CH("swap_mode", "Rhythm/Pitch Swap", NSWAP, 0, SWAP_NAME),
+    CH("story_mode", "Story / Bass Mode", NSTORY, 0, STORY_NAME),
+    KN("story_amt", "Story Amount", 0),
+    BI("bass_melody", "Bass <> Melody", 0),
+    BI("scatter", "Stutter <> Firework", 0),
+    KN("torsion", "Torsion (5v7)", 0),
+    KN("slice", "Section Slice", 0),
+    CH("combo", "Transform Combo", NCOMBO, 0, COMBO_NAME),
 };
 
 void paramText(int p, int v, char *out, int n)
 {
     if (p < 0 || p >= NPARAM) { std::snprintf(out, (size_t)n, "%d", v); return; }
     const ParamDef &d = PARAMS[p];
-    if (p == P_GROOVE_DEPTH) { std::snprintf(out, (size_t)n, "%+d%%", v); return; }
+    if (p == P_GROOVE_DEPTH || p == P_PITCH_WARP) { std::snprintf(out, (size_t)n, "%+d%%", v); return; }
+    if (p == P_TIME_WARP) { std::snprintf(out, (size_t)n, "%.2fx", std::pow(2.0, v * 0.01)); return; }
     switch (d.kind) {
     case K_CHOICE:
     case K_ONOFF: std::snprintf(out, (size_t)n, "%s", d.choice[v < d.lo ? d.lo : v > d.hi ? d.hi : v]); return;
@@ -98,7 +118,10 @@ void paramText(int p, int v, char *out, int n)
     case P_EG2_DEC: std::snprintf(out, (size_t)n, "%.0f ms", 10.0 * std::pow(600.0, x)); return;
     case P_TEMPO: std::snprintf(out, (size_t)n, "%.0f BPM", 15.0 * std::pow(40.0, x)); return;
     case P_QUANT_AMT:
-    case P_GROOVE_OVERLAP: std::snprintf(out, (size_t)n, "%.0f%%", x * 100.0f); return;
+    case P_GROOVE_OVERLAP:
+    case P_STORY_AMT:
+    case P_TORSION:
+    case P_SLICE: std::snprintf(out, (size_t)n, "%.0f%%", x * 100.0f); return;
     case P_VCO_SEQ1:
     case P_MOD_SEQ2:
         if (v >= 995) { std::snprintf(out, (size_t)n, "QTZ"); return; }

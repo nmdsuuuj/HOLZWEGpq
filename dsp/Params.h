@@ -8,6 +8,7 @@
 #include "Groove.h"
 #include "Scales.h"
 #include "Seq32.h"
+#include "Transform.h"
 #include <cstdint>
 #include <string>
 
@@ -32,6 +33,11 @@ enum Param {
     P_AB_MODE, P_STEP_LEN, P_AB_SPLIT, P_AB_RATIO,
     P_FREEZE, P_REC, P_QUANT_AMT,
     P_GROOVE, P_GROOVE_DEPTH, P_GROOVE_OVERLAP,
+    /* HOLZWEGpq Phase 2: Multi-stage Elastic Warp, Split/Swap, Story/Bass-Melody, Space FX */
+    P_TIME_WARP, P_TIME_CURVE, P_PITCH_WARP, P_PITCH_ATTRACT,
+    P_SPLIT_MODE, P_SWAP_MODE,
+    P_STORY_MODE, P_STORY_AMT, P_BASS_MELODY,
+    P_SCATTER, P_TORSION, P_SLICE, P_COMBO,
     NPARAM
 };
 
@@ -49,6 +55,7 @@ extern const ParamDef PARAMS[NPARAM];
 extern const char *const SCALE_NAME[NSCALE];
 extern const char *const GROOVE_NAME[NGROOVE];
 extern const char *const AB_RATIO_NAME[NAB_RATIO];
+extern const char *const COMBO_NAME[NCOMBO];
 extern const char *const ORDER_NAME[NORDER];
 extern const char *const CLOCK_NAME[NCLOCK];
 

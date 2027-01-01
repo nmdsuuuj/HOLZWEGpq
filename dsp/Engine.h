@@ -50,6 +50,9 @@ public:
     void setSeq32(const Seq32 &s);
     void setRecTrack(int s);
     void setGrooveDepthPreset(int idx);      /* 0..6 -> -400, -200, -100, 0, +100, +200, +400 % */
+    void applyCombo(int comboIdx);           /* 0..NCOMBO-1 curated multi-stage recipe */
+    void shiftSeq32(int track, int delta);   /* rotate active AB section steps by delta (-1/+1) */
+    void freezeTransformToSeq32();           /* bake active transformed phrase into mem32 & reset warp */
     static float cellVolts(const Program &p, const SeqMem &m, int seq, int cell);
     static float cellVolts32(const Program &p, const Seq32 &m, int seq, int step);
     /* the host's transport */
@@ -61,6 +64,7 @@ public:
     const SeqMem &bufMem() const { return buf; }
     const Seq32 &seq32Mem() const { return mem32; }
     const Seq32 &buf32Mem() const { return buf32; }
+    const TransformedTrack &transformedTrack(int s) const;
     int playHead(int s) const;
     int writeHead(int s) const;
     int playHead32(int s) const;

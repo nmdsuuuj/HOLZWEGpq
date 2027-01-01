@@ -5,8 +5,10 @@
  * host's clock drives them, every program and every one-cable patch (and a screaming one) stays finite and under
  * -3 dBFS (the ear's guard), CC 74 never holds the cutoff, and nothing costs anything when nothing plays.
  * Run: build-tests/engine_tests (exit 1 on a failure). */
+#include "Banks.h"
 #include "Engine.h"
 #include "Presets.h"
+#include "Randomizer.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -668,6 +670,130 @@ int main()
         bool same = before.gate[0] == after.gate[0];
         for (int i = 0; i < 32; i++) same = same && before.cv[0][i] == after.cv[0][i];
         CHECK(same, "FREEZE failed to stop CORRUPT in 32-step AB mode");
+    }
+    /* ---- Phase 2: Pitch ±400% reflection + PLAYED / UNPLAYED attractors ---- */
+    {
+        Seq32 s{};
+        /* Record only C (0c) and G (700c) inside Major scale (0,200,400,500,700,900,1100) */
+        const int16_t cvs[4] = {0, 117, 0, 117};
+        for (int i = 0; i < 4; i++) {
+            s.setGate(0, i * 4, true);
+            s.cv[0][i * 4] = cvs[i];
+        }
+        XformParams xp;
+        xp.scaleIdx = 2; /* Bilawal (Major) */
+        xp.pitchWarp = -250; /* reflect & invert at -250% */
+        xp.pitchAttract = 1; /* PLAYED: must stay on C or G (0c or 700c) */
+        TransformedTrack tPlayed, tUnplayed;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tPlayed);
+        xp.pitchAttract = 2; /* UNPLAYED: must land ONLY on {200, 400, 500, 900, 1100} cents */
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tUnplayed);
+        CHECK(tPlayed.count == 4 && tUnplayed.count == 4, "attractor event counts %d / %d", tPlayed.count, tUnplayed.count);
+        int badPlayed = 0, badUnplayed = 0;
+        for (int i = 0; i < tPlayed.count; i++) {
+            int pc = ((int)std::lround(tPlayed.ev[i].volts * 1200.0f) % 1200 + 1200) % 1200;
+            if (std::abs(pc - 0) > 25 && std::abs(pc - 700) > 25 && std::abs(pc - 1200) > 25) badPlayed++;
+        }
+        for (int i = 0; i < tUnplayed.count; i++) {
+            int pc = ((int)std::lround(tUnplayed.ev[i].volts * 1200.0f) % 1200 + 1200) % 1200;
+            if (std::abs(pc - 0) <= 25 || std::abs(pc - 700) <= 25 || std::abs(pc - 1200) <= 25) badUnplayed++;
+        }
+        CHECK(badPlayed == 0, "PLAYED attractor escaped recorded pitch classes (%d)", badPlayed);
+        CHECK(badUnplayed == 0, "UNPLAYED attractor landed on played pitch classes (%d)", badUnplayed);
+    }
+    /* ---- Phase 2: Pitch<->Rhythm swap, Bass<->Melody morph, Scatter, Torsion 5v7, Slice, Combo & Freeze ---- */
+    {
+        Seq32 s{};
+        for (int i = 0; i < 8; i++) {
+            s.setGate(0, i * 2, true);
+            s.cv[0][i * 2] = (int16_t)(-300 + i * 95);
+        }
+        /* Pitch <-> Rhythm transmutation changes both phases and pitches */
+        XformParams xp;
+        xp.swapMode = 2;
+        TransformedTrack tRaw, tSwap;
+        XformParams xpRaw;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpRaw, tRaw);
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tSwap);
+        float phDiff = 0.0f;
+        for (int i = 0; i < std::min(tRaw.count, tSwap.count); i++)
+            phDiff += std::fabs(tRaw.ev[i].phase - tSwap.ev[i].phase);
+        CHECK(phDiff > 0.25f, "Pitch<->Rhythm transmutation did not alter timing (diff=%.3f)", phDiff);
+
+        /* Bass <-> Melody morph shifts average pitch lower for Bass and higher for Melody */
+        XformParams xpBass, xpMel;
+        xpBass.bassMel = -450;
+        xpMel.bassMel = 450;
+        TransformedTrack tBass, tMel;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpBass, tBass);
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpMel, tMel);
+        auto avgV = [](const TransformedTrack &t) {
+            float sum = 0.0f;
+            for (int i = 0; i < t.count; i++) sum += t.ev[i].volts;
+            return t.count > 0 ? sum / (float)t.count : 0.0f;
+        };
+        CHECK(avgV(tBass) + 1.0f < avgV(tMel), "Bass<->Melody morph register shift too small (%.2f vs %.2f V)", avgV(tBass), avgV(tMel));
+
+        /* Scatter firework expands event count; Slice thins it back toward minimalism */
+        XformParams xpFw;
+        xpFw.scatter = 420;
+        TransformedTrack tFw, tSliced;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpFw, tFw);
+        xpFw.slice = 850;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpFw, tSliced);
+        CHECK(tFw.count > tRaw.count, "Firework scatter did not expand notes (%d vs %d)", tFw.count, tRaw.count);
+        CHECK(tSliced.count < tFw.count, "Slice cross-section did not thin firework (%d vs %d)", tSliced.count, tFw.count);
+
+        /* All 12 Combos + Engine freezeTransformToSeq32 stay safe and finite */
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[4];
+        e.setProgram(p);
+        e.setParam(P_RUN, 1);
+        int badCombo = 0;
+        for (int c = 0; c < NCOMBO; c++) {
+            e.applyCombo(c);
+            Run r = play(e, (int)SR / 4);
+            if (!r.finite || r.peak > 0.7080f) badCombo++;
+        }
+        CHECK(badCombo == 0, "%d transform combos broke audio guard", badCombo);
+        e.applyCombo(2); /* 5v7 Firework */
+        e.freezeTransformToSeq32();
+        CHECK(e.seq32Mem().gate[0] != 0u, "freezeTransformToSeq32 produced empty pattern");
+    }
+    /* ---- Phase 3: Independent 64 Pattern (16x4) & 128 Snapshot (16x8) Banks + Separate Patch Randomizer ---- */
+    {
+        BankMemory banks;
+        Program a = FACTORY[4]; /* DUB One Drop Sub */
+        Program b = FACTORY[12]; /* PERSIAN Mirage */
+        banks.savePattern(2, 11, a);
+        banks.saveSnapshot(6, 14, b);
+        CHECK(banks.patternUsed(2, 11) && !banks.patternUsed(0, 0), "pattern bank used flag mismatch");
+        CHECK(banks.snapshotUsed(6, 14) && !banks.snapshotUsed(0, 0), "snapshot bank used flag mismatch");
+
+        /* Load voice snapshot B onto running sequence A: voice & cables change, sequence stays A! */
+        Program mix = a;
+        CHECK(banks.loadSnapshot(6, 14, mix), "loadSnapshot failed");
+        CHECK(mix.p[P_CUTOFF] == b.p[P_CUTOFF] && mix.p[P_FOLD] == b.p[P_FOLD], "snapshot did not load voice params");
+        CHECK(mix.cab[0].out == b.cab[0].out && mix.cab[0].in == b.cab[0].in, "snapshot did not load patch cables");
+        CHECK(mix.seq32.gate[0] == a.seq32.gate[0] && mix.p[P_GROOVE] == a.p[P_GROOVE],
+              "snapshot overwrote sequence pattern!");
+
+        /* Randomizer: RND_VOICE_ALL must NOT touch cables; RND_PATCH must ONLY touch cables */
+        uint32_t rng = 0xCAFEBABEu;
+        Program rv = a;
+        rv.cab[0] = Cable{O_MVCO, I_CUTOFF};
+        randomizeProgram(rv, RND_VOICE_ALL, rng);
+        CHECK(rv.cab[0].out == O_MVCO && rv.cab[0].in == I_CUTOFF, "RND_VOICE_ALL modified patch cables!");
+        CHECK(rv.seq32.gate[0] == a.seq32.gate[0], "RND_VOICE_ALL modified sequence!");
+
+        Program rp = a;
+        randomizeProgram(rp, RND_PATCH, rng);
+        CHECK(rp.p[P_CUTOFF] == a.p[P_CUTOFF] && rp.p[P_VCO_FREQ] == a.p[P_VCO_FREQ],
+              "RND_PATCH modified voice knobs!");
+        int nCab = 0;
+        for (int i = 0; i < NCABLE; i++) if (rp.cab[i].out >= 0 && rp.cab[i].in >= 0) nCab++;
+        CHECK(nCab >= 2 && nCab <= 6, "RND_PATCH generated %d cables (want 2..6)", nCab);
     }
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;
