@@ -41,6 +41,7 @@ public:
     juce::String windowText() const;
     void programMenu(juce::Rectangle<int> screen);
     void settingsMenu(juce::Rectangle<int> screen);
+    void grooveMenu(juce::Rectangle<int> screen);
     void writeDialog();
     void stepProgram(int d);
     struct Live {
@@ -101,6 +102,7 @@ private:
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     juce::Rectangle<float> phoneR;
     std::unique_ptr<juce::Timer> holdTimer;
+    std::unique_ptr<juce::FileChooser> fileChooser;
 public:
     template <class T, class... A> T *add(A &&...a);
 };

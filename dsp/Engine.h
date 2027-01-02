@@ -43,11 +43,19 @@ public:
                   B_ROTATE_RESET, B_WRITE_SHIFT, B_WRITE_RESET, B_CHAIN_OFS, B_CHAIN_OFS_RESET, B_RECALL };
     void button(Button b, int seq = 0);
     void toggleBit(int cell);                /* a click on a bit's light: 0..7 SEQ1, 8..15 SEQ2 */
-    /* the EDIT view: a cell's voltage (-1000..1000), lock (0/1), skip chance (0..100), ratchets (0..3), bit (0/1) */
-    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT, CELL_MICRO, CELL_VEL, CELL_GATELEN };
+    /* the EDIT view: a cell's voltage (-1000..1000), lock (0/1), skip chance (0..100), ratchets (0..3), bit (0/1),
+     * plus Seq32 micro-timing, velocity, gateLen, and Volca-style Active Step */
+    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT, CELL_MICRO, CELL_VEL, CELL_GATELEN, CELL_ACTIVE };
     void setCell(int what, int seq, int cell, int v);
     void setCell32(int what, int seq, int step, int v);
     void setSeq32(const Seq32 &s);
+    void setActiveMask(uint32_t mask);
+    void editSelectedSteps(int track, uint32_t selMask, int op, int arg);
+    int  copySelected(int track, uint32_t selMask);
+    int  pasteSelected(int track, uint32_t dstMask);
+    int  clipboardCount() const { return clip.count; }
+    void setGrooveBank(const GrooveBank &gb);
+    const GrooveBank &grooves() const { return grooveBank; }
     void setRecTrack(int s);
     void setGrooveDepthPreset(int idx);      /* 0..6 -> -400, -200, -100, 0, +100, +200, +400 % */
     void applyCombo(int comboIdx);           /* 0..NCOMBO-1 curated multi-stage recipe */
@@ -83,6 +91,8 @@ private:
     Program prog;
     SeqMem mem, buf;
     Seq32 mem32, buf32;
+    StepClipboard clip;
+    GrooveBank grooveBank;
     float sr = 44100.0f;
     bool finishOn = true;
     float outShow[NOUT] = {}, meterLvl = 0.0f;

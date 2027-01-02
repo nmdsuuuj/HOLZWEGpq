@@ -795,6 +795,69 @@ int main()
         for (int i = 0; i < NCABLE; i++) if (rp.cab[i].out >= 0 && rp.cab[i].in >= 0) nCab++;
         CHECK(nCab >= 2 && nCab <= 6, "RND_PATCH generated %d cables (want 2..6)", nCab);
     }
+    /* ---- Phase 5: Volca Sample Active Step, Selection-Only Edits, Copy/Paste & Swappable GrooveBank ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[4];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_AB_RATIO] = 0; /* A Only */
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_TEMPO] = 880;
+        p.p[P_RUN] = 1;
+        p.seq32.gate[0] = 0xFFFFu;
+        for (int i = 0; i < 16; i++) {
+            p.seq32.cv[0][i] = (int16_t)(i * 50);
+            p.seq32.micro[0][i] = (int16_t)((i - 8) * 10);
+        }
+        /* Disable steps 3, 5, 7, 10, 14 -> only 11 active steps should play */
+        uint32_t actMask = 0xFFFFFFFFu & ~((1u << 3) | (1u << 5) | (1u << 7) | (1u << 10) | (1u << 14));
+        p.seq32.activeMask = actMask;
+        e.setProgram(p);
+        bool seen[16] = {};
+        std::vector<float> L(64), R(64);
+        for (int b = 0; b < 1500; b++) {
+            e.render(L.data(), R.data(), 64);
+            seen[e.playHead32(0) & 15] = true;
+        }
+        int activeSeen = 0, inactiveSeen = 0;
+        for (int i = 0; i < 16; i++) {
+            if ((actMask >> i) & 1u) activeSeen += seen[i];
+            else inactiveSeen += seen[i];
+        }
+        CHECK(activeSeen == 11 && inactiveSeen == 0,
+              "Active Step saw %d/11 active and %d/5 inactive steps", activeSeen, inactiveSeen);
+
+        /* Selection-only sequence edits: pitch +120 & micro +40 ONLY on steps 0..3 */
+        uint32_t selA = 0x000Fu;
+        int16_t origCv0 = e.seq32Mem().cv[0][0], origCv4 = e.seq32Mem().cv[0][4];
+        int16_t origMicro0 = e.seq32Mem().micro[0][0], origMicro4 = e.seq32Mem().micro[0][4];
+        e.editSelectedSteps(0, selA, SEL_PITCH_DELTA, 120);
+        e.editSelectedSteps(0, selA, SEL_MICRO_DELTA, 40);
+        CHECK(e.seq32Mem().cv[0][0] == origCv0 + 120 && e.seq32Mem().cv[0][4] == origCv4,
+              "SEL_PITCH_DELTA leaked outside selection");
+        CHECK(e.seq32Mem().micro[0][0] == origMicro0 + 40 && e.seq32Mem().micro[0][4] == origMicro4,
+              "SEL_MICRO_DELTA leaked outside selection");
+
+        /* Copy selected steps 0..3 and paste onto selected steps 8..11 */
+        int copied = e.copySelected(0, selA);
+        int pasted = e.pasteSelected(0, 0x0F00u);
+        CHECK(copied == 4 && pasted == 4, "copy/paste count %d/%d", copied, pasted);
+        CHECK(e.seq32Mem().cv[0][8] == e.seq32Mem().cv[0][0] && e.seq32Mem().micro[0][9] == e.seq32Mem().micro[0][1],
+              "pasted steps do not match copied pitch/micro-timing");
+
+        /* Swappable GrooveBank: load custom groove slot 1 and verify timing changes */
+        GrooveBank gb;
+        gb.loadFactory();
+        gb.slot[1].timing[1] = 28;
+        gb.custom[1] = true;
+        float phFactory[16], phCustom[16];
+        computeGroovePhases(1, 16, 100.0f, 0.0f, phFactory, nullptr);
+        computeGroovePhases(1, 16, 100.0f, 0.0f, phCustom, &gb);
+        CHECK(std::fabs(phCustom[1] - phFactory[1]) > 0.005f, "custom GrooveBank did not affect phase");
+        e.setGrooveBank(gb);
+        CHECK(e.grooves().slot[1].timing[1] == 28 && e.grooves().custom[1], "Engine::setGrooveBank did not store bank");
+    }
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;
 }

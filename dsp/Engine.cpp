@@ -283,6 +283,7 @@ struct Engine::Impl {
         xp.quantAmt = kn(P_QUANT_AMT);
         float r = std::pow(kn(track ? P_RANGE2 : P_RANGE1), 1.6f);
         xp.rangeVolts = std::max(1.5f, 5.0f * r);
+        xp.grooveBank = &e.grooveBank;
         return xp;
     }
 
@@ -491,6 +492,7 @@ struct Engine::Impl {
 Engine::Engine()
 {
     programInit(prog);
+    grooveBank.loadFactory();
     d = new Impl(*this);
     for (int &s : d->inSrc) s = -1;
 }
@@ -587,11 +589,13 @@ void Engine::noteOn(int note, float vel)
     if (D.P(P_REC) && D.abMode() && D.running()) {
         int sec = 0, secStart = 0, secLen = 16;
         abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), sec, secStart, secLen);
-        const float exact = D.secPh * (float)secLen;
+        int actSlots[NSTEP32];
+        const int actLen = mem32.collectActiveSlots(secStart, secLen, actSlots);
+        const float exact = D.secPh * (float)actLen;
         const int nearest = (int)std::floor(exact + 0.5f);
         const float delta = clampf(exact - (float)nearest, -0.5f, 0.5f);
-        const int localIdx = ((nearest % secLen) + secLen) % secLen;
-        const int slot = (secStart + localIdx) & 31;
+        const int localIdx = ((nearest % actLen) + actLen) % actLen;
+        const int slot = actSlots[localIdx] & 31;
         const int tr = D.recTrack ? 1 : 0;
         mem32.setGate(tr, slot, true);
         mem32.cv[tr][slot] = (int16_t)std::clamp((int)std::lround((note - 60) * (200.0f / 12.0f)), -1000, 1000);
@@ -744,6 +748,7 @@ void Engine::setCell32(int what, int seq, int step, int v)
     case CELL_MICRO: mem32.micro[seq][step] = (int16_t)std::clamp(v, -500, 500); break;
     case CELL_VEL: mem32.vel[seq][step] = (uint8_t)std::clamp(v, 0, 127); break;
     case CELL_GATELEN: mem32.gateLen[seq][step] = (uint8_t)std::clamp(v, 0, 200); break;
+    case CELL_ACTIVE: mem32.setActive(step, v != 0); break;
     default: break;
     }
     d->xDirty = true;
@@ -753,6 +758,42 @@ void Engine::setCell32(int what, int seq, int step, int v)
 void Engine::setSeq32(const Seq32 &s)
 {
     mem32 = s;
+    d->xDirty = true;
+    d->wake = true;
+}
+
+void Engine::setActiveMask(uint32_t mask)
+{
+    mem32.activeMask = mask;
+    d->xDirty = true;
+    d->wake = true;
+}
+
+void Engine::editSelectedSteps(int track, uint32_t selMask, int op, int arg)
+{
+    applySelectedSeqEdit(mem32, track, selMask, op, arg);
+    d->xDirty = true;
+    d->wake = true;
+}
+
+int Engine::copySelected(int track, uint32_t selMask)
+{
+    return copySelectedSteps(mem32, track, selMask, clip);
+}
+
+int Engine::pasteSelected(int track, uint32_t dstMask)
+{
+    const int n = pasteSelectedSteps(mem32, track, dstMask, clip);
+    if (n > 0) {
+        d->xDirty = true;
+        d->wake = true;
+    }
+    return n;
+}
+
+void Engine::setGrooveBank(const GrooveBank &gb)
+{
+    grooveBank = gb;
     d->xDirty = true;
     d->wake = true;
 }
@@ -978,15 +1019,18 @@ void Engine::render(float *L, float *R, int n)
 
     float groovePh16[16];
     if (!isAbMode && isGroove)
-        computeGroovePhases(grvIdx, 16, grvDepth, grvOverlap, groovePh16);
+        computeGroovePhases(grvIdx, 16, grvDepth, grvOverlap, groovePh16, &grooveBank);
 
     int abSec = 0, abStart = 0, abLen = 16;
+    int activeSlots[NSTEP32];
+    int actLen = 16;
     float groovePhAb[NSTEP32];
     const bool xformActive = isAbMode && !D.makeXformParams(0).isBypass();
     if (isAbMode) {
         abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
         D.curSection = abSec;
-        computeGroovePhases(grvIdx, abLen, grvDepth, grvOverlap, groovePhAb);
+        actLen = mem32.collectActiveSlots(abStart, abLen, activeSlots);
+        computeGroovePhases(grvIdx, actLen, grvDepth, grvOverlap, groovePhAb, &grooveBank);
         if (xformActive && D.xDirty) D.rebuildXform(abStart, abLen);
     }
 
@@ -1012,7 +1056,7 @@ void Engine::render(float *L, float *R, int n)
 
             /* ---- the clock & sequencers */
             if (isAbMode) {
-                /* 32-step shared AB Loop with continuous-phase unquantized recording, Transform pipeline & 3D Groove */
+                /* 32-step shared AB Loop with Volca Active Step, unquantized recording, Transform pipeline & 3D Groove */
                 float clockGate = D.grooveTrigLeft > 0 ? 5.0f : 0.0f;
                 if (D.grooveTrigLeft > 0) D.grooveTrigLeft--;
                 if (D.running()) {
@@ -1026,8 +1070,8 @@ void Engine::render(float *L, float *R, int n)
                         float gateFired = 1.0f;
                         bool anyGate = false;
                         const int stepPer = std::max(64, (int)D.lastStepSamples);
-                        const float invLen = 1.0f / (float)abLen;
-                        for (int k = 0; k < abLen; k++) {
+                        const float invLen = 1.0f / (float)actLen;
+                        for (int k = 0; k < actLen; k++) {
                             if (phaseCrossed(a, b, groovePhAb[k], incStart)) {
                                 D.grooveTrigLeft = std::max(8, (int)(0.003f * sro));
                                 clockGate = 5.0f;
@@ -1059,9 +1103,9 @@ void Engine::render(float *L, float *R, int n)
                                 }
                             }
                         } else {
-                            /* Phase 1 direct fast path when all transform knobs are at neutral bypass */
-                            for (int k = 0; k < abLen; k++) {
-                                const int slot = (abStart + k) & 31;
+                            /* Phase 1 direct fast path (respects Volca Active Step compaction) */
+                            for (int k = 0; k < actLen; k++) {
+                                const int slot = activeSlots[k] & 31;
                                 for (int s = 0; s < 2; s++) {
                                     const float rawPos = ((float)k + (float)mem32.micro[s][slot] * 0.001f) * invLen;
                                     float gPh = groovePhAb[k];
@@ -1078,10 +1122,10 @@ void Engine::render(float *L, float *R, int n)
                                             (sk == 0 || (rndF(D.rng) * 0.5f + 0.5f) * 100.0f >= (float)sk)) {
                                             D.trigLeft[s] = (int)(0.005f * sro);
                                             const float recVel = mem32.vel[s][slot] > 0 ? (float)mem32.vel[s][slot] / 127.0f : 1.0f;
-                                            const float acc = grooveAccent(grvIdx, k, grvDepth);
+                                            const float acc = grooveAccent(grvIdx, k, grvDepth, &grooveBank);
                                             vFired[s] = maxf(vFired[s], clampf(recVel * acc, 0.1f, 1.35f));
                                             const float recGt = mem32.gateLen[s][slot] > 0 ? (float)mem32.gateLen[s][slot] * 0.01f : 1.0f;
-                                            gateFired = recGt * grooveGate(grvIdx, k, grvDepth);
+                                            gateFired = recGt * grooveGate(grvIdx, k, grvDepth, &grooveBank);
                                             anyGate = true;
                                             const int r = std::min(3, (int)mem32.rat[s][slot]);
                                             D.ratLeft[s] = r;
@@ -1098,7 +1142,7 @@ void Engine::render(float *L, float *R, int n)
                         if (vFired[0] > 0.0f || vFired[1] > 0.0f) D.trigEgs(vFired[0], vFired[1]);
                     };
 
-                    const float dPh = stepInc / (float)abLen;
+                    const float dPh = stepInc / (float)actLen;
                     const float prevPh = D.secPh;
                     const float nextPh = prevPh + dPh;
                     if (nextPh < 1.0f) {
@@ -1114,7 +1158,8 @@ void Engine::render(float *L, float *R, int n)
                         D.barCounter++;
                         abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
                         D.curSection = abSec;
-                        computeGroovePhases(grvIdx, abLen, grvDepth, grvOverlap, groovePhAb);
+                        actLen = mem32.collectActiveSlots(abStart, abLen, activeSlots);
+                        computeGroovePhases(grvIdx, actLen, grvDepth, grvOverlap, groovePhAb, &grooveBank);
                         if (xformActive) D.rebuildXform(abStart, abLen);
                         scanAb(0.0f, D.secPh, true);
                         D.fresh32 = false;
@@ -1130,6 +1175,8 @@ void Engine::render(float *L, float *R, int n)
                         D.barCounter = 0;
                         abSectionWindow(D.P(P_AB_RATIO), D.abCycle, D.P(P_AB_SPLIT), D.P(P_STEP_LEN), abSec, abStart, abLen);
                         D.curSection = abSec;
+                        actLen = mem32.collectActiveSlots(abStart, abLen, activeSlots);
+                        computeGroovePhases(grvIdx, actLen, grvDepth, grvOverlap, groovePhAb, &grooveBank);
                         if (xformActive) D.rebuildXform(abStart, abLen);
                     }
                     D.resetPrev = r;
@@ -1153,8 +1200,8 @@ void Engine::render(float *L, float *R, int n)
                             if (phaseCrossed(prevBar, curBar, groovePh16[k], D.freshBar)) {
                                 grooveHit = true;
                                 D.grooveTrigLeft = std::max(8, (int)(0.002f * sro));
-                                D.curGrooveAccent = grooveAccent(grvIdx, k, grvDepth);
-                                D.curGrooveGate = grooveGate(grvIdx, k, grvDepth);
+                                D.curGrooveAccent = grooveAccent(grvIdx, k, grvDepth, &grooveBank);
+                                D.curGrooveGate = grooveGate(grvIdx, k, grvDepth, &grooveBank);
                             }
                         }
                         D.barPh = curBar;

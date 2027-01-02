@@ -93,38 +93,61 @@ const KnobAt KNOBS[] = {
     {P_UMIX1, 0.772f, 0.392f, true, "U MIX 1 LVL", "", "", 1},
 
     /* Lower-left: Transport, Tempo, Step Length, Panel Scale Quantizer & AB Loop Ratio */
-    {P_TEMPO, 0.112f, 0.628f, true, "TEMPO", "", "", 0},
-    {P_STEP_LEN, 0.042f, 0.858f, false, "STEP LEN", "1", "32", 0},
-    {P_QUANT, 0.095f, 0.858f, false, "SCALE", "", "", 0},
-    {P_AB_RATIO, 0.144f, 0.858f, false, "AB RATIO", "", "", 0},
+    {P_TEMPO, 0.112f, 0.626f, true, "TEMPO", "", "", 0},
+    {P_STEP_LEN, 0.042f, 0.866f, false, "STEP LEN", "1", "32", 0},
+    {P_QUANT, 0.095f, 0.866f, false, "SCALE", "", "", 0},
+    {P_AB_RATIO, 0.144f, 0.866f, false, "AB RATIO", "", "", 0},
 
-    /* Center-right Row A (under Mini Multi-Slider + 7-pt Switch): 3D Groove & Elastic Warp */
-    {P_GROOVE, 0.378f, 0.768f, false, "GROOVE", "", "", 0},
-    {P_GROOVE_DEPTH, 0.427f, 0.768f, false, "DEPTH", "-400", "+400", 0},
-    {P_GROOVE_OVERLAP, 0.476f, 0.768f, false, "OVERLAP", "SM", "OV", 0},
-    {P_QUANT_AMT, 0.525f, 0.768f, false, "QUANT", "RAW", "GRD", 0},
-    {P_TIME_WARP, 0.574f, 0.768f, false, "TIME", ".25x", "4x", 0},
-    {P_PITCH_WARP, 0.623f, 0.768f, false, "PITCH", "-400", "+400", 0},
+    /* Center-right Row A (under Mini Multi-Slider + 7-pt Switch + Active Bar): 3D Groove & Elastic Warp */
+    {P_GROOVE, 0.378f, 0.776f, false, "GROOVE", "", "", 0},
+    {P_GROOVE_DEPTH, 0.427f, 0.776f, false, "DEPTH", "-400", "+400", 0},
+    {P_GROOVE_OVERLAP, 0.476f, 0.776f, false, "OVERLAP", "SM", "OV", 0},
+    {P_QUANT_AMT, 0.525f, 0.776f, false, "QUANT", "RAW", "GRD", 0},
+    {P_TIME_WARP, 0.574f, 0.776f, false, "TIME", ".25x", "4x", 0},
+    {P_PITCH_WARP, 0.623f, 0.776f, false, "PITCH", "-400", "+400", 0},
 
-    /* Center-right Row B: Split, Story/Bass-Melody, Scatter, Torsion(5v7), Slice */
-    {P_SPLIT_MODE, 0.378f, 0.868f, false, "SPLIT", "", "", 0},
-    {P_STORY_MODE, 0.427f, 0.868f, false, "STORY", "", "", 0},
-    {P_STORY_AMT, 0.476f, 0.868f, false, "STORY AMT", "", "", 0},
-    {P_BASS_MELODY, 0.525f, 0.868f, false, "BASS<>MEL", "BS", "ML", 0},
-    {P_SCATTER, 0.574f, 0.868f, false, "SCATTER", "ST", "FW", 0},
-    {P_TORSION, 0.623f, 0.868f, false, "TORSION", "", "5v7", 0},
-    {P_SLICE, 0.666f, 0.868f, false, "SLICE", "", "", 0},
+    /* Center-right Row B: Phrase/Story & Firework/Slice */
+    {P_SPLIT_MODE, 0.378f, 0.880f, false, "SPLIT", "", "", 0},
+    {P_STORY_MODE, 0.427f, 0.880f, false, "STORY", "", "", 0},
+    {P_STORY_AMT, 0.476f, 0.880f, false, "STORY AMT", "", "", 0},
+    {P_BASS_MELODY, 0.525f, 0.880f, false, "BASS<>MEL", "BS", "ML", 0},
+    {P_SCATTER, 0.574f, 0.880f, false, "SCATTER", "ST", "FW", 0},
+    {P_TORSION, 0.623f, 0.880f, false, "TORSION", "", "5v7", 0},
+    {P_SLICE, 0.666f, 0.880f, false, "SLICE", "", "", 0},
 
     /* Lower-right: Corrupt, Range, Space & Envelopes (adjacent to Patch Bay) */
-    {P_CORRUPT1, 0.700f, 0.566f, false, "CORRUPT 1", "", "", 0},
-    {P_CORRUPT2, 0.700f, 0.668f, false, "CORRUPT 2", "", "", 0},
-    {P_RANGE1, 0.744f, 0.566f, false, "RANGE 1", "", "", 0},
-    {P_RANGE2, 0.744f, 0.668f, false, "RANGE 2", "", "", 0},
-    {P_SPACE, 0.785f, 0.566f, false, "SPACE", "", "", 0},
+    {P_CORRUPT1, 0.700f, 0.576f, false, "CORRUPT 1", "", "", 0},
+    {P_CORRUPT2, 0.700f, 0.674f, false, "CORRUPT 2", "", "", 0},
+    {P_RANGE1, 0.744f, 0.576f, false, "RANGE 1", "", "", 0},
+    {P_RANGE2, 0.744f, 0.674f, false, "RANGE 2", "", "", 0},
+    {P_SPACE, 0.785f, 0.576f, false, "SPACE", "", "", 0},
     {P_TRIGMIX, 0.704f, 0.818f, false, "TRIG MIX", "S1", "S2", 0},
-    {P_EG1_DEC, 0.758f, 0.774f, false, "EG1 DECAY", "", "", 0},
-    {P_EG2_DEC, 0.758f, 0.870f, false, "EG2 DECAY", "", "", 0},
+    {P_EG1_DEC, 0.758f, 0.778f, false, "EG1 DECAY", "", "", 0},
+    {P_EG2_DEC, 0.758f, 0.874f, false, "EG2 DECAY", "", "", 0},
 };
+/* Section accent colours for lower-deck sequencer / groove / transform / FX knob rings & pointers */
+inline juce::Colour sectionAccent(int p)
+{
+    switch (p) {
+    case P_STEP_LEN: case P_QUANT: case P_AB_RATIO:
+        return juce::Colour(0xff1e7f8c);           /* Teal: Scale & AB Loop */
+    case P_GROOVE: case P_GROOVE_DEPTH: case P_GROOVE_OVERLAP:
+        return juce::Colour(0xff228c6c);           /* Mint-Emerald: 3D Groove */
+    case P_QUANT_AMT: case P_TIME_WARP: case P_PITCH_WARP:
+        return juce::Colour(0xffc27b26);           /* Warm Amber: Elastic Warp */
+    case P_SPLIT_MODE: case P_STORY_MODE: case P_STORY_AMT: case P_BASS_MELODY:
+        return juce::Colour(0xffc7594c);           /* Terracotta-Salmon: Phrase / Story */
+    case P_SCATTER: case P_TORSION: case P_SLICE:
+        return juce::Colour(0xff7d58a6);           /* Plum-Lavender: Firework / Slice */
+    case P_SPACE:
+        return juce::Colour(0xff7d58a6);           /* Plum-Lavender: Space FX */
+    case P_CORRUPT1: case P_CORRUPT2: case P_RANGE1: case P_RANGE2:
+    case P_TRIGMIX: case P_EG1_DEC: case P_EG2_DEC:
+        return juce::Colour(0xff4a7864);           /* Sage-Slate: Seq Mod & Envelopes */
+    default:
+        return juce::Colour();                     /* Transparent: top-half classic voice knobs */
+    }
+}
 constexpr float U_ORDER = 0.480f, V_ORDER = 0.264f;
 /* legacy button/LED anchor references kept for helpers */
 constexpr float BU[4] = {0.191f, 0.229f, 0.269f, 0.309f}, BV[3] = {0.696f, 0.775f, 0.860f};
@@ -203,8 +226,38 @@ public:
         auto c = getLocalBounds().toFloat().getCentre();
         const auto at = getBoundsInParent().toFloat().getCentre();          /* (where it stands on the panel) */
         const auto light = lightAt(at.x, at.y);
-        if (d > 60.0f) mknob::drawBig(g, c, d, angleNow(), (juce::uint32)seed, light);
-        else mknob::drawSmall(g, c, d, angleNow(), (juce::uint32)seed, light);
+        const float ang = angleNow();
+        if (d <= 60.0f && accent.getAlpha() > 0) {
+            /* Color-coded outer value-sweep ring around lower-deck section knobs */
+            const float rr = d * 0.5f + 4.8f;
+            juce::Path track;
+            track.addCentredArc(c.x, c.y, rr, rr, 0.0f, deg(-150.0f), deg(150.0f), true);
+            g.setColour(juce::Colour(0xff4a423c).withAlpha(0.20f));
+            g.strokePath(track, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            const float a0 = bipolar ? 0.0f : deg(-150.0f);
+            if (std::fabs(ang - a0) > 0.02f) {
+                juce::Path arc;
+                arc.addCentredArc(c.x, c.y, rr, rr, 0.0f, std::min(a0, ang), std::max(a0, ang), true);
+                g.setColour(accent);
+                g.strokePath(arc, juce::PathStrokeType(3.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+            if (bipolar) {
+                g.setColour(accent.withAlpha(0.75f));
+                g.drawLine(c.x, c.y - rr - 2.6f, c.x, c.y - rr + 1.0f, 1.8f);
+            }
+        }
+        if (d > 60.0f) mknob::drawBig(g, c, d, ang, (juce::uint32)seed, light);
+        else mknob::drawSmall(g, c, d, ang, (juce::uint32)seed, light);
+        if (d <= 60.0f && accent.getAlpha() > 0) {
+            /* Bright color-coded indicator needle on the glossy cap */
+            const float r0 = 4.2f, r1 = d * 0.5f - 2.2f;
+            const float sx = std::sin(ang), cy = -std::cos(ang);
+            g.setColour(juce::Colours::black.withAlpha(0.45f));
+            g.drawLine(c.x + sx * r0, c.y + cy * r0, c.x + sx * r1, c.y + cy * r1, 4.0f);
+            g.setColour(accent.interpolatedWith(juce::Colours::white, 0.36f));
+            g.drawLine(c.x + sx * r0, c.y + cy * r0, c.x + sx * r1, c.y + cy * r1, 2.4f);
+        }
     }
     void poll() override
     {
@@ -218,6 +271,7 @@ public:
     {
         rightClick = e.mods.isPopupMenu();
         if (rightClick && p == P_SPACE) { spaceMenu(); return; }
+        if (rightClick && p == P_GROOVE) { panel.grooveMenu(getScreenBounds()); return; }
         if (hostMenu(*this, e, panel.proc.param(p)))
             return;
         startY = e.position.y;
@@ -295,6 +349,7 @@ public:
     bool isBipolar() const { return bipolar; }
     bool isSwitch() const { return !angles.empty(); }
     int seed = 1;
+    juce::Colour accent;
     const int p;
 
 private:
@@ -902,6 +957,8 @@ juce::String Panel::windowText() const
     if (message.isNotEmpty() && now - messageAt < 2500.0)
         return message;
     if (shownParam >= 0 && now - shownAt < 2500.0) {
+        if (shownParam == P_GROOVE)
+            return "GROOVE  " + proc.grooveName(proc.value(P_GROOVE));
         char t[40];
         paramText(shownParam, proc.value(shownParam), t, sizeof t);
         return juce::String(PARAMS[shownParam].name).toUpperCase() + "  " + juce::String(t);
@@ -977,6 +1034,80 @@ void Panel::showOverlay(int what, double ms)
     overlayUntil = juce::Time::getMillisecondCounterHiRes() + ms;
 }
 
+/* Swappable Groove Pack (.json) & 1-Bar MIDI Groove (.mid) import/export menu */
+void Panel::grooveMenu(juce::Rectangle<int> screen)
+{
+    const int cur = juce::jlimit(0, NGROOVE - 1, proc.value(P_GROOVE));
+    juce::PopupMenu m, slots;
+    for (int i = 0; i < NGROOVE; i++)
+        slots.addItem(300 + i, juce::String(i + 1).paddedLeft('0', 2) + "  " + proc.grooveName(i), true, i == cur);
+
+    m.addSectionHeader("GROOVE PACK & MIDI TEMPLATE");
+    m.addSubMenu("Slot #" + juce::String(cur + 1) + ": " + proc.grooveName(cur), slots);
+    m.addSeparator();
+    m.addItem(1, "Import 1-Bar MIDI Groove (.mid) into Slot #" + juce::String(cur + 1) + "...");
+    m.addItem(2, "Load Groove Pack (.json)...");
+    m.addItem(3, "Export Current 16 Grooves (.json)...");
+    m.addSeparator();
+    m.addItem(4, "Reset All 16 Grooves to Factory");
+
+    juce::Component::SafePointer<Panel> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(340), [self, cur](int r) {
+        if (!self || r <= 0) return;
+        if (r >= 300 && r < 300 + NGROOVE) {
+            self->proc.setValue(P_GROOVE, r - 300);
+            self->touch(P_GROOVE);
+            return;
+        }
+        if (r == 1) {
+            self->fileChooser = std::make_unique<juce::FileChooser>("Import 1-Bar MIDI Groove (.mid)",
+                                                                    HolzwegProcessor::programFolder(), "*.mid;*.midi");
+            self->fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [self, cur](const juce::FileChooser &fc) {
+                    if (!self) return;
+                    auto f = fc.getResult();
+                    if (f.existsAsFile()) {
+                        if (self->proc.importMidiGrooveToSlot(f, cur))
+                            self->say("MIDI GROOVE -> #" + juce::String(cur + 1) + " " + self->proc.grooveName(cur));
+                        else
+                            self->say("MIDI IMPORT FAILED (NO NOTES)");
+                    }
+                });
+        } else if (r == 2) {
+            self->fileChooser = std::make_unique<juce::FileChooser>("Load Groove Pack (.json)",
+                                                                    HolzwegProcessor::programFolder(), "*.json");
+            self->fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [self](const juce::FileChooser &fc) {
+                    if (!self) return;
+                    auto f = fc.getResult();
+                    if (f.existsAsFile()) {
+                        if (self->proc.loadGroovePackJson(f))
+                            self->say("LOADED GROOVE PACK: " + f.getFileNameWithoutExtension());
+                        else
+                            self->say("INVALID GROOVE JSON");
+                    }
+                });
+        } else if (r == 3) {
+            self->fileChooser = std::make_unique<juce::FileChooser>("Export Groove Pack (.json)",
+                                                                    HolzwegProcessor::programFolder().getChildFile("holzweg_grooves.json"), "*.json");
+            self->fileChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                [self](const juce::FileChooser &fc) {
+                    if (!self) return;
+                    auto f = fc.getResult();
+                    if (f != juce::File()) {
+                        if (self->proc.exportGroovePackJson(f))
+                            self->say("EXPORTED: " + f.getFileName());
+                        else
+                            self->say("EXPORT FAILED");
+                    }
+                });
+        } else if (r == 4) {
+            self->proc.resetFactoryGrooves();
+            self->say("FACTORY GROOVES RESTORED");
+        }
+    });
+}
+
 /* the SETTINGS menu: what the original keeps in its button combinations and its global settings */
 void Panel::settingsMenu(juce::Rectangle<int> screen)
 {
@@ -986,6 +1117,7 @@ void Panel::settingsMenu(juce::Rectangle<int> screen)
     m.addSectionHeader("SETTINGS");
     m.addSubMenu("Clock: " + juce::String(CLOCK_NAME[proc.value(P_CLOCK)]), clk);
     m.addSubMenu("Quantizer: " + juce::String(SCALE_NAME[proc.value(P_QUANT)]), sc);
+    m.addItem(9, "Groove Packs / Import MIDI Groove...");
     m.addItem(1, "Keyboard plays the VCO's pitch", true, proc.value(P_KBD) != 0);
     m.addItem(2, "RESET in recalls the BUFFER", true, proc.value(P_RESET_RECALL) != 0);
     m.addItem(3, "CV outs unipolar (0..+5 V)", true, proc.value(P_UNIPOLAR) != 0);
@@ -997,11 +1129,12 @@ void Panel::settingsMenu(juce::Rectangle<int> screen)
     m.addSeparator();
     m.addItem(8, "Graphics: " + juce::String(rvart::isHQ() ? "HQ (switch to SQ, lighter)" : "SQ (switch to HQ)"));
     juce::Component::SafePointer<Panel> self(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(300), [self](int r) {
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(300), [self, screen](int r) {
         if (!self) return;
         auto &P = self->proc;
         if (r >= 100 && r < 100 + NCLOCK) { P.setValue(P_CLOCK, r - 100); self->touch(P_CLOCK); }
         else if (r >= 200 && r < 200 + NSCALE) { P.setValue(P_QUANT, r - 200); self->touch(P_QUANT); self->showOverlay(1); }
+        else if (r == 9) { self->grooveMenu(screen); }
         else if (r == 1) P.setValue(P_KBD, P.value(P_KBD) ? 0 : 1);
         else if (r == 2) P.setValue(P_RESET_RECALL, P.value(P_RESET_RECALL) ? 0 : 1);
         else if (r == 3) P.setValue(P_UNIPOLAR, P.value(P_UNIPOLAR) ? 0 : 1);
@@ -1160,6 +1293,7 @@ void Panel::build()
         auto *k = add<Knob>(*this, p, rvart::BLACK, big ? DB : DS);
         k->setBounds(Knob::boundsAt(X(u), Y(v), big ? DB : DS).toNearestInt());
         k->seed = seed++ * 7919 + (int)(u * 1000.0f) * 3 + (int)(v * 1000.0f);
+        k->accent = sectionAccent(p);
         return k;
     };
     auto led = [&](float x, float y, std::function<float()> f) {
@@ -1219,15 +1353,15 @@ void Panel::build()
     addPqKey({(int)X(0.812f), 10, 80, 22}, "RND PATCH", colPatch, [this] { proc.randomizeSection(RND_PATCH); repaint(); say("RANDOMIZED PATCH"); });
     addPqKey({(int)X(0.935f), 10, 60, 22}, "CLR CBL", colRed, [this] { proc.setCables({}); repaint(); say("PULLED ALL CABLES"); });
 
-    /* ---- Lower-center-left: 4x4 Illuminated Matrix + Function Bar + Bank/Save + Seq Randomizers ---- */
-    const int mxX = (int)X(0.168f), mxY = (int)Y(0.512f);
-    static const char *const FNM[6] = {"STEP", "LEN", "PAT", "SNAP", "REC", "SHIFT"};
-    const juce::Colour FCOL[6] = {
-        juce::Colour(0xff92d4bc), juce::Colour(0xff93c5cc), juce::Colour(0xff9ed1a8),
-        juce::Colour(0xffe6c38f), juce::Colour(0xffe89c90), juce::Colour(0xffc6add4)
+    /* ---- Lower-center-left: 4x4 Illuminated Matrix + 7-Mode Function Bar (incl. Volca ACTV) ---- */
+    const int mxX = (int)X(0.168f), mxY = (int)Y(0.505f);
+    static const char *const FNM[7] = {"STEP", "ACTV", "LEN", "PAT", "SNAP", "REC", "SHIFT"};
+    const juce::Colour FCOL[7] = {
+        juce::Colour(0xff92d4bc), juce::Colour(0xff98d6b8), juce::Colour(0xff93c5cc),
+        juce::Colour(0xff9ed1a8), juce::Colour(0xffe6c38f), juce::Colour(0xffe89c90), juce::Colour(0xffc6add4)
     };
-    for (int f = 0; f < 6; f++) {
-        addPqKey({mxX + f * 60, mxY, 57, 24}, FNM[f], FCOL[f],
+    for (int f = 0; f < 7; f++) {
+        addPqKey({mxX + f * 51, mxY, 49, 24}, FNM[f], FCOL[f],
                  [this, f] { pqState.matrixMode = f; pqState.saveArmed = false; },
                  [this, f] { return pqState.matrixMode == f; });
     }
@@ -1243,12 +1377,12 @@ void Panel::build()
              [this] { return pqState.editTrack ? juce::String("SEQ2") : juce::String("SEQ1"); });
     addPqKey({mxX + 102, sbY, 54, 22}, "B1", juce::Colour(0xffe6c38f),
              [this] {
-                 if (pqState.matrixMode == 3) proc.activeSnapBank = (proc.activeSnapBank + 1) % NSNAP_BANKS;
+                 if (pqState.matrixMode == 4) proc.activeSnapBank = (proc.activeSnapBank + 1) % NSNAP_BANKS;
                  else proc.activePatBank = (proc.activePatBank + 1) % NPAT_BANKS;
              },
-             [this] { return pqState.matrixMode == 2 || pqState.matrixMode == 3; },
+             [this] { return pqState.matrixMode == 3 || pqState.matrixMode == 4; },
              [this] {
-                 return pqState.matrixMode == 3 ? ("SB " + juce::String(proc.activeSnapBank + 1) + "/8")
+                 return pqState.matrixMode == 4 ? ("SB " + juce::String(proc.activeSnapBank + 1) + "/8")
                                                 : ("PB " + juce::String(proc.activePatBank + 1) + "/4");
              });
     addPqKey({mxX + 159, sbY, 52, 22}, "SAVE", colRed,
@@ -1285,33 +1419,33 @@ void Panel::build()
     addPqKey({ux, uy + 189, 75, 24}, "RND SEQ", colSeq, [this] { proc.randomizeSection(RND_SEQ_ALL); say("RANDOMIZED SEQ"); });
     addPqKey({ux, uy + 216, 75, 24}, "RND ALL", colRed, [this] { proc.randomizeSection(RND_ALL); repaint(); say("RANDOMIZED ALL"); });
 
-    /* ---- Lower-center-right: Mini 16-Step Swipeable Multi-Slider + 7-pt Groove Switch + Transform Pills ---- */
-    const int msX = (int)X(0.355f), msY = (int)Y(0.512f), msW = (int)(X(0.672f) - X(0.355f));
+    /* ---- Lower-center-right: Mini 16-Step Swipeable Multi-Slider + 7-pt Switch + Volca Active/Selection Toolbar ---- */
+    const int msX = (int)X(0.355f), msY = (int)Y(0.505f), msW = (int)(X(0.678f) - X(0.355f));
     auto *ms = add<pq::PqMultiSlider>(proc, pqState);
-    ms->setBounds(msX, msY, msW, 130);
+    ms->setBounds(msX, msY, msW, 118);
     pqRefresh.push_back(ms);
 
-    const int swY = msY + 134;
+    const int swY = msY + 122;
     auto *g7 = add<pq::PqGroove7Switch>(proc, [this](int p) { touch(p); });
-    g7->setBounds(msX, swY, 376, 24);
+    g7->setBounds(msX, swY, 380, 24);
     pqRefresh.push_back(g7);
 
-    const int px = msX + 382;
-    addPqKey({px + 0,   swY, 64, 24}, "SCL", colFx,
+    const int px = msX + 386;
+    addPqKey({px + 0,   swY, 66, 24}, "SCL", colFx,
              [this] { proc.setValue(P_PITCH_ATTRACT, (proc.value(P_PITCH_ATTRACT) + 1) % NATTRACT); touch(P_PITCH_ATTRACT); },
              [this] { return proc.value(P_PITCH_ATTRACT) != 0; },
              [this] {
                  static const char *const L[3] = {"AT:SCL", "AT:PLY", "AT:UNP"};
                  return juce::String(L[juce::jlimit(0, 2, proc.value(P_PITCH_ATTRACT))]);
              });
-    addPqKey({px + 67,  swY, 66, 24}, "SWP", colFx,
+    addPqKey({px + 69,  swY, 68, 24}, "SWP", colFx,
              [this] { proc.setValue(P_SWAP_MODE, (proc.value(P_SWAP_MODE) + 1) % NSWAP); touch(P_SWAP_MODE); },
              [this] { return proc.value(P_SWAP_MODE) != 0; },
              [this] {
                  static const char *const L[3] = {"SW:OFF", "SW:RHY", "SW:P<>R"};
                  return juce::String(L[juce::jlimit(0, 2, proc.value(P_SWAP_MODE))]);
              });
-    auto *cmbKey = addPqKey({px + 136, swY, 72, 24}, "COMBO", colPatch, [] {},
+    auto *cmbKey = addPqKey({px + 140, swY, 74, 24}, "COMBO", colPatch, [] {},
                             [this] { return proc.value(P_COMBO) != 0; },
                             [this] { return proc.value(P_COMBO) ? ("CMB " + juce::String(proc.value(P_COMBO))) : juce::String("COMBO"); });
     cmbKey->onClick = [this, cmbKey] {
@@ -1327,8 +1461,55 @@ void Panel::build()
             self->say("COMBO: " + juce::String(COMBO_NAME[r - 1]));
         });
     };
-    addPqKey({px + 211, swY, 50, 24}, "BAKE", colSeq,
+    addPqKey({px + 217, swY, 54, 24}, "BAKE", colSeq,
              [this] { proc.freezeTransformToSeq32(); say("BAKED XFORM TO SEQ32"); });
+
+    /* Row 2 under MultiSlider: Volca Active Step HOLD / ALL / Selection-Only Sequence Edit / Copy / Paste / Groove IO */
+    const int actY = swY + 28;
+    addPqKey({msX + 0,   actY, 56, 23}, "HOLD", colPatch,
+             [this] { proc.toggleActiveHold(); say(proc.isActiveHold() ? "ACTIVE STEP HOLD ON" : "ACTIVE STEP RESTORED"); },
+             [this] { return proc.isActiveHold(); });
+    addPqKey({msX + 60,  actY, 58, 23}, "ALL ON", colSeq,
+             [this] { proc.resetAllActiveSteps(); say("ALL 32 STEPS ACTIVE"); });
+    auto *selActKey = addPqKey({msX + 122, actY, 70, 23}, "SEL=ACT", colRnd,
+             [this] {
+                 const uint32_t secMask = pqState.editSection ? 0xFFFF0000u : 0x0000FFFFu;
+                 pqState.selMask = proc.seq32Shown().activeMask & secMask;
+                 say("SELECTED ACTIVE STEPS");
+             });
+    selActKey->onRightClick = [this] {
+        pqState.selMask = pqState.editSection ? 0xFFFF0000u : 0x0000FFFFu;
+        say("SELECTED ALL 16 IN SECTION");
+    };
+    addPqKey({msX + 196, actY, 54, 23}, "COPY", colFx,
+             [this] {
+                 const int n = proc.copySelectedSteps(pqState.editTrack, pqState.selMask);
+                 say("COPIED " + juce::String(n) + " SEQ STEPS");
+             });
+    addPqKey({msX + 254, actY, 64, 23}, "PASTE", colFx,
+             [this] {
+                 const int n = proc.pasteSelectedSteps(pqState.editTrack, pqState.selMask);
+                 say(n > 0 ? ("PASTED " + juce::String(n) + " STEPS") : "CLIPBOARD EMPTY");
+             },
+             [this] { return proc.clipboardCount() > 0; },
+             [this] { return proc.clipboardCount() > 0 ? ("PST(" + juce::String(proc.clipboardCount()) + ")") : juce::String("PASTE"); });
+    auto *pDnKey = addPqKey({msX + 322, actY, 44, 23}, "P-", colSeq,
+             [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_PITCH_DELTA, -17); say("SEL PITCH -1"); });
+    pDnKey->onRightClick = [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_PITCH_DELTA, -200); say("SEL PITCH -OCT"); };
+    auto *pUpKey = addPqKey({msX + 370, actY, 44, 23}, "P+", colSeq,
+             [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_PITCH_DELTA, +17); say("SEL PITCH +1"); });
+    pUpKey->onRightClick = [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_PITCH_DELTA, +200); say("SEL PITCH +OCT"); };
+    auto *uDnKey = addPqKey({msX + 418, actY, 46, 23}, juce::String::fromUTF8("\xc2\xb5-"), colRed,
+             [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_MICRO_DELTA, -40); say("SEL MICRO -"); });
+    uDnKey->onRightClick = [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_MICRO_DELTA, -10); say("SEL MICRO -FINE"); };
+    auto *uUpKey = addPqKey({msX + 468, actY, 46, 23}, juce::String::fromUTF8("\xc2\xb5+"), colRed,
+             [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_MICRO_DELTA, +40); say("SEL MICRO +"); });
+    uUpKey->onRightClick = [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_MICRO_DELTA, +10); say("SEL MICRO +FINE"); };
+    auto *rotKey = addPqKey({msX + 518, actY, 50, 23}, "ROT", colPatch,
+             [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_ROTATE, +1); say("ROTATED SEL +1"); });
+    rotKey->onRightClick = [this] { proc.editSelectedSteps(pqState.editTrack, pqState.selMask, SEL_ROTATE, -1); say("ROTATED SEL -1"); };
+    auto *grvIoKey = addPqKey({msX + 572, actY, 84, 23}, "GRV PACK", colSeq, [] {});
+    grvIoKey->onClick = [this, grvIoKey] { grooveMenu(localAreaToGlobal(grvIoKey->getBounds())); };
 
     led(X(0.809f), Y(0.804f), [this] { return proc.midiLed.load(); });  /* (MIDI) */
     /* the patch bay */
@@ -1369,7 +1550,7 @@ void Panel::build()
         ek->text = proc.uiView.load() == 1 ? "PANEL" : "EDIT";
         ek->repaint();
     };
-    edit = std::make_unique<hwui::EditView>(proc);
+    edit = std::make_unique<hwui::EditView>(proc, &pqState.selMask);
     addChildComponent(*edit);
     edit->setBounds(0, 0, hwui::EditView::W, hwui::EditView::H);
     if (proc.uiView.load() == 1) {
@@ -1456,19 +1637,19 @@ int report(const Rec &R)
     return bad;
 }
 } // namespace lay
-/* the print: a narrow bold face, as on the instrument */
-inline juce::Font cfont(float size) { return font(Face::title, size).withHorizontalScale(0.80f); }
-void legend(juce::Graphics &g, const juce::String &t, float cx, float y, float size = 13.0f, float w = 120.0f,
-            juce::Justification j = juce::Justification::centred)
+/* the print: bold, legible face tuned for desktop scaling */
+inline juce::Font cfont(float size) { return font(Face::title, size).withHorizontalScale(0.94f); }
+void legend(juce::Graphics &g, const juce::String &t, float cx, float y, float size = 14.0f, float w = 120.0f,
+            juce::Justification j = juce::Justification::centred, juce::Colour col = SILK_INK)
 {
-    g.setColour(SILK_INK);
+    g.setColour(col);
     g.setFont(cfont(size * LG));
-    g.drawFittedText(t, juce::Rectangle<float>(cx - w * 0.5f, y, w, size * 1.4f).toNearestInt(), j, 1, 0.82f);
+    g.drawFittedText(t, juce::Rectangle<float>(cx - w * 0.5f, y, w, size * 1.38f).toNearestInt(), j, 1, 0.84f);
     if (lay::rec) {
         float tw = juce::jmin(w, textWidth(cfont(size * LG), t)), x = cx - w * 0.5f;
         if (j.testFlags(juce::Justification::horizontallyCentred)) x = cx - tw * 0.5f;
         else if (j.testFlags(juce::Justification::right)) x = cx + w * 0.5f - tw;
-        lay::rec->boxes.push_back({{x, y + size * 0.2f, tw, size * 1.0f}, t, false});
+        lay::rec->boxes.push_back({{x, y + size * 0.18f, tw, size * 1.0f}, t, false});
     }
 }
 /* the scale round a knob: fine ticks over its sweep, a dot at its start (at the top for the ones with a middle) */
@@ -1488,8 +1669,8 @@ void scale(juce::Graphics &g, float x, float y, float capD, bool bipolar, float 
 void endNames(juce::Graphics &g, float x, float y, float capD, const juce::String &l, const juce::String &r, float size)
 {
     const float rr = capD * 0.5f + 12.6f + 15.0f, cx = 0.707f * rr, cy = 0.707f * rr;
-    legend(g, l, x - cx, y + cy - 0.7f * size, size, 34);
-    legend(g, r, x + cx, y + cy - 0.7f * size, size, 34);
+    legend(g, l, x - cx, y + cy - 0.7f * size, size, 36);
+    legend(g, r, x + cx, y + cy - 0.7f * size, size, 36);
 }
 /* the small waveform pictures */
 void glyph(juce::Graphics &g, int kind, juce::Point<float> c, float s)
@@ -1532,7 +1713,7 @@ void tab(juce::Graphics &g, const juce::String &t, float cx, float y, float w = 
     g.fillRoundedRectangle(r, 6.0f);
     if (lay::rec) lay::rec->boxes.push_back({r, "tab " + t, true});
     g.setColour(juce::Colour(0xffeef0f3));
-    g.setFont(font(Face::label, 14.0f * LG).italicised());
+    g.setFont(font(Face::label, 14.5f * LG).italicised());
     g.drawText(t, r, juce::Justification::centred);
 }
 void pill(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r)
@@ -1541,7 +1722,7 @@ void pill(juce::Graphics &g, const juce::String &t, juce::Rectangle<float> r)
     g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
     if (lay::rec) lay::rec->boxes.push_back({r, "pill " + t, false});
     g.setColour(juce::Colour(0xffeef0f3));
-    g.setFont(font(Face::label, 12.5f * LG));
+    g.setFont(font(Face::label, 13.5f * LG));
     g.drawText(t, r, juce::Justification::centred);
 }
 } // namespace
@@ -1587,19 +1768,33 @@ void arrow(juce::Graphics &g, float x0, float x1, float y)
 /* a patch point's name: inputs printed dark on brushed silver, outputs crisp silver inside a dark charcoal box */
 void jackName(juce::Graphics &g, const juce::String &t, float cx, float y, bool out)
 {
-    auto f = cfont(14.0f * LG);
-    const float w = 84.0f;
+    auto f = cfont(15.5f * LG);
+    const float w = 88.0f;
     if (out) {
-        float tw = juce::jmin(w, textWidth(f, t) + 6.0f);
-        auto b = juce::Rectangle<float>(tw, 17.0f).withCentre({cx, y + 9.0f});
+        float tw = juce::jmin(w, textWidth(f, t) + 8.0f);
+        auto b = juce::Rectangle<float>(tw, 19.0f).withCentre({cx, y + 9.5f});
         g.setColour(SILK_INK.withAlpha(0.92f));
-        g.fillRoundedRectangle(b, 2.0f);
-        g.setColour(juce::Colour(0xffeef0f4));
+        g.fillRoundedRectangle(b, 2.5f);
+        g.setColour(juce::Colour(0xfff4f2ee));
         g.setFont(f);
-        g.drawFittedText(t, b.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText(t, b.toNearestInt(), juce::Justification::centred, 1, 0.82f);
         if (lay::rec) lay::rec->boxes.push_back({b, t, false});
     } else
-        legend(g, t, cx, y - 1.0f, 14.0f, w);
+        legend(g, t, cx, y - 1.5f, 15.5f, w);
+}
+/* Color-coded lower-deck section card with tinted backdrop, crisp header strip, and subtle border */
+void sectionCard(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &title, juce::Colour accent)
+{
+    g.setColour(accent.withAlpha(0.085f));
+    g.fillRoundedRectangle(r, 6.0f);
+    g.setColour(accent.withAlpha(0.38f));
+    g.drawRoundedRectangle(r, 6.0f, 1.2f);
+    auto hdr = r.withHeight(15.5f);
+    g.setColour(accent.withAlpha(0.20f));
+    g.fillRoundedRectangle(hdr, 5.0f);
+    g.setColour(accent.darker(0.42f));
+    g.setFont(font(Face::label, 11.5f));
+    g.drawFittedText(title, hdr.reduced(7.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.88f);
 }
 } // namespace
 
@@ -1657,6 +1852,15 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         g.drawLine(pbX, 12.0f, pbX, Y(0.92f), 1.3f);
         g.setColour(Colour(0xfffaf5ef).withAlpha(0.55f));
         g.drawLine(pbX + 1.3f, 12.0f, pbX + 1.3f, Y(0.92f), 1.0f);
+
+        /* ---- Color-coded lower-deck section cards (Groove, Warp, Phrase, Firework/Slice, Scale/AB, Mod/EG) ---- */
+        sectionCard(g, {X(0.014f), 684.0f, X(0.163f) - X(0.014f), 101.0f}, "SCALE / AB LOOP",        Colour(0xff1e7f8c));
+        sectionCard(g, {X(0.353f), 609.0f, X(0.500f) - X(0.353f),  89.0f}, "3D GROOVE  (R-CLK PACK)", Colour(0xff228c6c));
+        sectionCard(g, {X(0.503f), 609.0f, X(0.678f) - X(0.503f),  89.0f}, "ELASTIC WARP",            Colour(0xffc27b26));
+        sectionCard(g, {X(0.353f), 701.0f, X(0.549f) - X(0.353f),  87.0f}, "PHRASE / STORY",          Colour(0xffc7594c));
+        sectionCard(g, {X(0.552f), 701.0f, X(0.678f) - X(0.552f),  87.0f}, "FIREWORK / 5v7 / SLICE",  Colour(0xff7d58a6));
+        sectionCard(g, {X(0.682f), 434.0f, X(0.802f) - X(0.682f), 182.0f}, "SEQ MOD / SPACE",         Colour(0xff4a7864));
+        sectionCard(g, {X(0.682f), 620.0f, X(0.802f) - X(0.682f), 168.0f}, "ENVELOPES",               Colour(0xff4a7864));
     }
 
     lay::Rec rec;
@@ -1670,13 +1874,13 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         const float x = X(k.u), y = Y(k.v);
         if (k.big) {
             bigScale(g, x, y, k.style);
-            const float ty = y - Y(0.092f) - (k.style == 0 ? 22.0f : 18.0f);
+            const float ty = y - Y(0.092f) - (k.style == 0 ? 24.0f : 20.0f);
             String nm = String::fromUTF8(k.name);
             const bool wave = k.p == P_VCO_FREQ || k.p == P_MOD_FREQ;
             const float nx = wave ? x + 28.0f : x;
-            legend(g, nm, nx, ty, 20.0f, 240.0f);
+            legend(g, nm, nx, ty, 22.0f, 250.0f);
             if (wave) {     /* the oscillator's wave beside its name */
-                float tw = textWidth(cfont(20.0f), nm);
+                float tw = textWidth(cfont(22.0f), nm);
                 Path w;
                 const float gx = nx + tw * 0.5f + 8.0f, gy = ty + 14.0f;
                 if (k.p == P_VCO_FREQ)
@@ -1688,22 +1892,27 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
                 g.setColour(SILK_INK);
                 g.strokePath(w, PathStrokeType(2.0f));
             }
-            auto tr = Rectangle<float>(textWidth(cfont(20.0f), nm), 22.0f).withCentre({nx, ty + 14.0f});
+            auto tr = Rectangle<float>(textWidth(cfont(22.0f), nm), 24.0f).withCentre({nx, ty + 14.0f});
             if (k.p == P_VCO_FREQ) tabOsc = tr;
             if (k.p == P_FOLD) tabVcw = tr;
             if (k.p == P_CUTOFF) tabVcf = tr;
             if (k.p == P_TEMPO) tabSeq = tr;
-            const float ex = DB * 0.5f + 4.0f, ey = DB * 0.5f + 26.0f;
-            if (*k.lo) legend(g, k.lo, x - ex, y + ey, 14.0f, 56);
-            if (*k.hi) legend(g, k.hi, x + ex, y + ey, 14.0f, 56);
+            const float ex = DB * 0.5f + 4.0f, ey = DB * 0.5f + 25.0f;
+            if (*k.lo) legend(g, k.lo, x - ex, y + ey, 15.0f, 60);
+            if (*k.hi) legend(g, k.hi, x + ex, y + ey, 15.0f, 60);
         } else {
             const bool isLowerDeck = k.v > 0.50f;
-            const float lblSz = isLowerDeck ? 14.5f : 16.5f;
-            const float lblDy = isLowerDeck ? 36.0f : 44.0f;
-            if (k.style == 3) legend(g, String::fromUTF8(k.name), x + 48.0f, y - 12.0f, lblSz, 70.0f);
-            else legend(g, String::fromUTF8(k.name), x, y - lblDy, lblSz, 118.0f);
-            if (*k.lo) legend(g, k.lo, x - 29.0f, y + 17.0f, 12.0f, 34);
-            if (*k.hi) legend(g, k.hi, x + 29.0f, y + 17.0f, 12.0f, 34);
+            const bool isRightCol = isLowerDeck && k.u > 0.68f;
+            const float lblSz = isLowerDeck ? (isRightCol ? 15.5f : 16.5f) : 18.0f;
+            const float lblDy = isLowerDeck ? (isRightCol ? 38.0f : 39.5f) : 44.0f;
+            const float lblW  = isLowerDeck ? (isRightCol ? 82.0f : 92.0f) : 132.0f;
+            const Colour acc = sectionAccent(k.p);
+            const Colour ink = (isLowerDeck && acc.getAlpha() > 0) ? acc.darker(0.55f) : SILK_INK;
+            if (k.style == 3) legend(g, String::fromUTF8(k.name), x + 48.0f, y - 12.0f, lblSz, 74.0f, Justification::centred, ink);
+            else legend(g, String::fromUTF8(k.name), x, y - lblDy, lblSz, lblW, Justification::centred, ink);
+            const float endY = isLowerDeck ? y + 14.5f : y + 17.5f;
+            if (*k.lo) legend(g, k.lo, x - 29.0f, endY, 12.0f, 36);
+            if (*k.hi) legend(g, k.hi, x + 29.0f, endY, 12.0f, 36);
             if (k.p == P_TRIGMIX) tabEg = Rectangle<float>(90.0f, 20.0f).withCentre({x, y - 30.0f});
             if (k.style == 1) {
                 /* the tick at noon above it; its arrow to the big knob on its left, its line to the next one */
@@ -1720,10 +1929,10 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     /* ORDER: the toggle, its three positions and their brackets */
     {
         const float x = X(U_ORDER), y = Y(V_ORDER);
-        legend(g, "ORDER", x, y - 62.0f, 16.0f, 80);
-        legend(g, String::fromUTF8("VCW\xe2\x86\x92VCF"), x, y - 44.0f, 13.0f, 90);
-        legend(g, String::fromUTF8("VCF\xe2\x86\x92VCW"), x, y + 30.0f, 13.0f, 90);
-        legend(g, "PARALLEL", x + 56.0f, y - 8.0f, 13.0f, 70);
+        legend(g, "ORDER", x, y - 69.0f, 17.5f, 84);
+        legend(g, String::fromUTF8("VCW\xe2\x86\x92VCF"), x, y - 45.0f, 14.0f, 94);
+        legend(g, String::fromUTF8("VCF\xe2\x86\x92VCW"), x, y + 30.0f, 14.0f, 94);
+        legend(g, "PARALLEL", x + 56.0f, y - 8.0f, 14.0f, 76);
         g.setColour(SILK_INK.withAlpha(0.8f));
         g.drawLine(x + 32.0f, y - 28.0f, x + 52.0f, y - 28.0f, 1.2f);
         g.drawLine(x + 52.0f, y - 28.0f, x + 52.0f, y - 12.0f, 1.2f);
@@ -1731,27 +1940,27 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         g.drawLine(x + 52.0f, y + 28.0f, x + 52.0f, y + 12.0f, 1.2f);
     }
     /* Lower-left transport legends */
-    legend(g, "TRIGGER", X(0.042f), Y(0.580f) - 42.0f, 15.0f, 84);
-    legend(g, "RUN / STOP", X(0.042f), Y(0.708f) - 42.0f, 15.0f, 88);
+    legend(g, "TRIGGER", X(0.042f), Y(0.580f) - 44.0f, 16.5f, 88);
+    legend(g, "RUN / STOP", X(0.042f), Y(0.708f) - 44.0f, 16.5f, 96);
 
     /* the patch bay */
     {
-        auto f = cfont(18.0f);
+        auto f = cfont(19.0f);
         g.setFont(f);
         g.setColour(SILK_INK);
-        float cx = X(0.892f), w1 = textWidth(f, "IN / "), w2 = textWidth(f, "OUT") + 6.0f;
+        float cx = X(0.892f), w1 = textWidth(f, "IN / "), w2 = textWidth(f, "OUT") + 8.0f;
         float x = cx - (w1 + w2) * 0.5f, y = Y(0.036f) - 10.0f;
-        g.drawText("IN / ", Rectangle<float>(x, y, w1, 20), Justification::centredLeft);
-        g.fillRoundedRectangle(Rectangle<float>(x + w1, y + 1.0f, w2, 18), 2.0f);
-        g.setColour(Colour(0xffeef0f4));
-        g.drawText("OUT", Rectangle<float>(x + w1, y + 1.0f, w2, 18), Justification::centred);
-        szoom::record(Rectangle<float>(X(0.80f), 0, X(1.0f) - X(0.80f), (float)H), Rectangle<float>(x, y, w1 + w2, 22));
+        g.drawText("IN / ", Rectangle<float>(x, y, w1, 22), Justification::centredLeft);
+        g.fillRoundedRectangle(Rectangle<float>(x + w1, y + 1.0f, w2, 20), 2.5f);
+        g.setColour(Colour(0xfff4f2ee));
+        g.drawText("OUT", Rectangle<float>(x + w1, y + 1.0f, w2, 20), Justification::centred);
+        szoom::record(Rectangle<float>(X(0.80f), 0, X(1.0f) - X(0.80f), (float)H), Rectangle<float>(x, y, w1 + w2, 24));
     }
     for (int r = 0; r < 8; r++)
         for (int c = 0; c < 4; c++) {
             const int gi = GRID[r][c];
             const bool out = gi < 0;
-            jackName(g, out ? OUT_NAME[-1 - gi] : IN_NAME[gi], X(PBU[c]), Y(PBV[r]) - 46.0f, out);
+            jackName(g, out ? OUT_NAME[-1 - gi] : IN_NAME[gi], X(PBU[c]), Y(PBV[r]) - 48.0f, out);
         }
     g.setColour(SILK_INK.withAlpha(0.8f));
     g.drawLine(X(0.809f) + 9.0f, Y(0.804f), X(0.809f) + 16.0f, Y(0.804f), 1.5f);   /* (MIDI's light: "-") */

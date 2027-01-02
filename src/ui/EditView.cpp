@@ -45,6 +45,12 @@ juce::Rectangle<float> EditView::rect(What w, int a, int b)
     const float y = SF_Y[a & 1];
     const float x = CX0 + (float)b * CW;
     switch (w) {
+    case H_HOLD: return {768.0f, 16.0f, 58.0f, 40.0f};
+    case H_ACT_ALL: return {832.0f, 16.0f, 52.0f, 40.0f};
+    case H_COPY: return {890.0f, 16.0f, 54.0f, 40.0f};
+    case H_PASTE: return {950.0f, 16.0f, 58.0f, 40.0f};
+    case H_SEL_P: return {1014.0f, 16.0f, 74.0f, 40.0f};
+    case H_SEL_U: return {1094.0f, 16.0f, 78.0f, 40.0f};
     case H_AB_SEC: return {1180.0f, 16.0f, 110.0f, 40.0f};
     case H_RUN: return {1300.0f, 16.0f, 96.0f, 40.0f};
     case H_RESET: return {1406.0f, 16.0f, 100.0f, 40.0f};
@@ -58,10 +64,11 @@ juce::Rectangle<float> EditView::rect(What w, int a, int b)
     case H_CORRUPT: return juce::Rectangle<float>(54.0f, 54.0f).withCentre({222.0f, y + 66.0f});
     case H_RANGE: return juce::Rectangle<float>(54.0f, 54.0f).withCentre({222.0f, y + 160.0f});
     case H_GATE: return {x + 6.0f, y + 20.0f, CW - 14.0f, 26.0f};
-    case H_CV: return {x + 8.0f, y + 72.0f, 42.0f, 142.0f};
+    case H_CV: return {x + 8.0f, y + 72.0f, 42.0f, 126.0f};
     case H_LOCK: return {x + 56.0f, y + 74.0f, 46.0f, 24.0f};
     case H_RAT: return {x + 56.0f, y + 104.0f, 46.0f, 24.0f};
-    case H_CHANCE: return juce::Rectangle<float>(40.0f, 40.0f).withCentre({x + 79.0f, y + 160.0f});
+    case H_CHANCE: return juce::Rectangle<float>(38.0f, 38.0f).withCentre({x + 79.0f, y + 158.0f});
+    case H_ACTIVE: return {x + 6.0f, y + 204.0f, CW - 14.0f, 22.0f};
     case H_MOD: return juce::Rectangle<float>(58.0f, 58.0f).withCentre({MOD_X + 56.0f + (float)a * 110.0f, BY + 86.0f});
     case H_EG: return {EG_X + 20.0f + (float)a * 206.0f, BY + 166.0f, 196.0f, 30.0f};
     case H_TRIGMIX: return juce::Rectangle<float>(58.0f, 58.0f).withCentre({EG_X + 492.0f, BY + 86.0f});
@@ -72,11 +79,13 @@ juce::Rectangle<float> EditView::rect(What w, int a, int b)
 std::vector<std::pair<juce::Rectangle<float>, juce::String>> EditView::layout()
 {
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> v;
-    for (auto w : {H_AB_SEC, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL}) v.push_back({rect(w), "top " + juce::String((int)w)});
+    for (auto w : {H_HOLD, H_ACT_ALL, H_COPY, H_PASTE, H_SEL_P, H_SEL_U, H_AB_SEC, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL})
+        v.push_back({rect(w), "top " + juce::String((int)w)});
     for (int s = 0; s < 2; s++) {
         for (auto w : {H_LEN, H_FLIP, H_SHIFT, H_CORRUPT, H_RANGE}) v.push_back({rect(w, s), "seq " + juce::String((int)w)});
         for (int c = 0; c < 16; c++)
-            for (auto w : {H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE}) v.push_back({rect(w, s, c), "cell " + juce::String(s) + juce::String(c) + " " + juce::String((int)w)});
+            for (auto w : {H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE, H_ACTIVE})
+                v.push_back({rect(w, s, c), "cell " + juce::String(s) + juce::String(c) + " " + juce::String((int)w)});
     }
     for (int m = 0; m < NMOD; m++) v.push_back({rect(H_MOD, m), "mod " + juce::String(m)});
     for (int k = 0; k < 2; k++) v.push_back({rect(H_EG, k), "eg " + juce::String(k)});
@@ -86,13 +95,13 @@ std::vector<std::pair<juce::Rectangle<float>, juce::String>> EditView::layout()
 
 EditView::Where EditView::at(juce::Point<float> q) const
 {
-    for (auto w : {H_AB_SEC, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL})
+    for (auto w : {H_HOLD, H_ACT_ALL, H_COPY, H_PASTE, H_SEL_P, H_SEL_U, H_AB_SEC, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL})
         if (rect(w).contains(q)) return {w, 0, 0};
     for (int s = 0; s < 2; s++) {
         for (auto w : {H_LEN, H_FLIP, H_SHIFT, H_CORRUPT, H_RANGE})
             if (rect(w, s).expanded(3.0f).contains(q)) return {w, s, 0};
         for (int c = 0; c < 16; c++)
-            for (auto w : {H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE})
+            for (auto w : {H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE, H_ACTIVE})
                 if (rect(w, s, c).expanded(w == H_CV ? 6.0f : 2.0f, 3.0f).contains(q)) return {w, s, c};
     }
     for (int m = 0; m < NMOD; m++)
@@ -126,13 +135,47 @@ void EditView::mouseDown(const juce::MouseEvent &e)
     drag = {};
     const Seq32 m32 = proc.seq32Shown();
     const int p = paramOf(w);
+    const int slot = ((editSec ? 16 : 0) + w.b) & 31;
+
+    /* Right-click or Shift-click on H_ACTIVE paints the Selection mask (for Copy/Paste & Selection-Only Seq Edit) */
+    if (w.what == H_ACTIVE) {
+        selTrack = w.a;
+        if (e.mods.isPopupMenu() || e.mods.isShiftDown()) {
+            const int next = ((selMaskVal() >> slot) & 1u) ? 0 : 1;
+            if (next) selMaskRef() |= (1u << slot); else selMaskRef() &= ~(1u << slot);
+            drag = {w, next, e.position.x, e.position.y, true, next, true};
+        } else {
+            const int next = m32.activeAt(slot) ? 0 : 1;
+            proc.setActiveStep(slot, next != 0);
+            drag = {w, next, e.position.x, e.position.y, true, next, false};
+        }
+        repaint();
+        return;
+    }
     if (e.mods.isPopupMenu()) {   /* MIDI Learn / Forget MIDI, then the host's menu */
         if (p >= 0) swtd::MidiLearn::showMenuFor(*this, proc.param(p));
         return;
     }
     const int dir = e.mods.isShiftDown() ? -1 : 1;
-    const int slot = ((editSec ? 16 : 0) + w.b) & 31;
     switch (w.what) {
+    case H_HOLD: proc.toggleActiveHold(); repaint(); return;
+    case H_ACT_ALL: proc.resetAllActiveSteps(); repaint(); return;
+    case H_COPY: proc.copySelectedSteps(selTrack, selMaskVal()); repaint(); return;
+    case H_PASTE: proc.pasteSelectedSteps(selTrack, selMaskVal()); repaint(); return;
+    case H_SEL_P: {
+        const auto r = rect(H_SEL_P);
+        const int sgn = e.position.x < r.getCentreX() ? -1 : 1;
+        proc.editSelectedSteps(selTrack, selMaskVal(), SEL_PITCH_DELTA, sgn * (e.mods.isShiftDown() ? 200 : 17));
+        repaint();
+        return;
+    }
+    case H_SEL_U: {
+        const auto r = rect(H_SEL_U);
+        const int sgn = e.position.x < r.getCentreX() ? -1 : 1;
+        proc.editSelectedSteps(selTrack, selMaskVal(), SEL_MICRO_DELTA, sgn * (e.mods.isShiftDown() ? 10 : 40));
+        repaint();
+        return;
+    }
     case H_AB_SEC:
         if (proc.value(P_AB_MODE) == 0) proc.setValue(P_AB_MODE, 1);
         editSec ^= 1;
@@ -147,21 +190,23 @@ void EditView::mouseDown(const juce::MouseEvent &e)
         else proc.button(Engine::B_SHIFT, w.a);
         return;
     case H_GATE: {
+        selTrack = w.a;
         const int next = m32.gateAt(w.a, slot) ? 0 : 1;
         cellTo(Engine::CELL_BIT, w.a, w.b, next);
         /* Enable horizontal swipe painting across adjacent step gates */
-        drag = {w, next, e.position.x, e.position.y, true, next};
+        drag = {w, next, e.position.x, e.position.y, true, next, false};
         return;
     }
     case H_LOCK: {
+        selTrack = w.a;
         const int next = m32.lockAt(w.a, slot) ? 0 : 1;
         cellTo(Engine::CELL_LOCK, w.a, w.b, next);
-        drag = {w, next, e.position.x, e.position.y, true, next};
+        drag = {w, next, e.position.x, e.position.y, true, next, false};
         return;
     }
-    case H_RAT: cellTo(Engine::CELL_RAT, w.a, w.b, (m32.rat[w.a][slot] + 4 + dir) % 4); return;
-    case H_CV: drag = {w, m32.cv[w.a][slot], e.position.x, e.position.y, true, 0}; mouseDrag(e); return;
-    case H_CHANCE: drag = {w, 100 - m32.skip[w.a][slot], e.position.x, e.position.y, true, 0}; return;
+    case H_RAT: selTrack = w.a; cellTo(Engine::CELL_RAT, w.a, w.b, (m32.rat[w.a][slot] + 4 + dir) % 4); return;
+    case H_CV: selTrack = w.a; drag = {w, m32.cv[w.a][slot], e.position.x, e.position.y, true, 0, false}; mouseDrag(e); return;
+    case H_CHANCE: selTrack = w.a; drag = {w, 100 - m32.skip[w.a][slot], e.position.x, e.position.y, true, 0, false}; return;
     default: break;
     }
     if (p < 0) return;
@@ -171,7 +216,7 @@ void EditView::mouseDown(const juce::MouseEvent &e)
         proc.setValue(p, d.lo + ((proc.value(p) - d.lo + dir) % n + n) % n);
         return;
     }
-    drag = {w, proc.value(p), e.position.x, e.position.y, true, 0};
+    drag = {w, proc.value(p), e.position.x, e.position.y, true, 0, false};
     swtd::gestureBegin(proc.param(p));   /* (one gesture for the whole drag, as a knob does) */
 }
 
@@ -212,7 +257,19 @@ void EditView::mouseDrag(const juce::MouseEvent &e)
     if (!drag.on) return;
     const float dy = drag.y0 - e.position.y;
     const float fine = e.mods.isShiftDown() ? 0.1f : 1.0f;
-    /* Horizontal swipe across steps for Pitch Multi-Slider (H_CV), Gate pads (H_GATE), and Lock pads (H_LOCK) */
+    /* Horizontal swipe across steps for Pitch Multi-Slider (H_CV), Gate (H_GATE), Lock (H_LOCK), and Active/Select (H_ACTIVE) */
+    if (drag.w.what == H_ACTIVE) {
+        const int col = juce::jlimit(0, 15, (int)std::floor((e.position.x - CX0) / CW));
+        const int slot = ((editSec ? 16 : 0) + col) & 31;
+        if (drag.selectSwipe) {
+            if (drag.swipeVal) selMaskRef() |= (1u << slot);
+            else selMaskRef() &= ~(1u << slot);
+        } else {
+            proc.setActiveStep(slot, drag.swipeVal != 0);
+        }
+        repaint();
+        return;
+    }
     if (drag.w.what == H_CV) {
         if (e.mods.isShiftDown()) {
             cellTo(Engine::CELL_CV, drag.w.a, drag.w.b, juce::jlimit(-1000, 1000, drag.start + (int)std::lround(dy * 2.0f)));
@@ -279,11 +336,18 @@ uint64_t EditView::signature() const
     uint64_t h = 1469598103934665603ull;
     auto mix = [&h](int64_t v) { h = (h ^ (uint64_t)v) * 1099511628211ull; };
     mix(editSec);
+    mix((int64_t)selMaskVal());
+    mix(selTrack);
+    mix(proc.isActiveHold() ? 1 : 0);
+    mix(proc.clipboardCount());
     for (int i = 0; i < NPARAM; i++) mix(proc.value(i));
     const Seq32 m32 = proc.seq32Shown();
+    mix((int64_t)m32.activeMask);
     for (int s = 0; s < 2; s++) {
         mix(m32.gate[s]); mix(m32.lock[s]);
-        for (int c = 0; c < NSTEP32; c++) { mix(m32.cv[s][c]); mix(m32.skip[s][c]); mix(m32.rat[s][c]); }
+        for (int c = 0; c < NSTEP32; c++) {
+            mix(m32.cv[s][c]); mix(m32.skip[s][c]); mix(m32.rat[s][c]); mix(m32.micro[s][c]);
+        }
         mix(proc.playHead[s].load()); mix(proc.playHead32[s].load()); mix(proc.writeHead[s].load());
     }
     mix(proc.activeSection.load());
@@ -327,13 +391,30 @@ void EditView::render(juce::Graphics &g)
     const double now = juce::Time::getMillisecondCounterHiRes();
 
     /* ---- the top line */
-    dotText(g, "EDIT 32", {24.0f, 18.0f, 160.0f, 36.0f}, 26.0f, CY, juce::Justification::centredLeft);
+    dotText(g, "EDIT 32", {24.0f, 18.0f, 152.0f, 36.0f}, 26.0f, CY, juce::Justification::centredLeft);
     char tb[32];
     paramText(P_TEMPO, P(P_TEMPO), tb, sizeof tb);
-    juce::String clk = (P(P_CLOCK) == CK_INT ? "TEMPO " + juce::String(tb) : juce::String("CLOCK ") + CLOCK_NAME[juce::jlimit(0, NCLOCK - 1, P(P_CLOCK))]) +
-                       "  |  GROOVE: " + juce::String(GROOVE_NAME[juce::jlimit(0, NGROOVE - 1, P(P_GROOVE))]) +
-                       " (" + juce::String(P(P_GROOVE_DEPTH)) + "%)  |  DRAG HORIZONTALLY TO SWIPE GATES & PITCH";
-    dotText(g, clk.toUpperCase(), {190.0f, 24.0f, 970.0f, 24.0f}, 12.5f, DIM, juce::Justification::centredLeft);
+    juce::String clk = (P(P_CLOCK) == CK_INT ? juce::String(tb) : juce::String(CLOCK_NAME[juce::jlimit(0, NCLOCK - 1, P(P_CLOCK))])) +
+                       " - GRV " + proc.grooveName(P(P_GROOVE)) + " (" + juce::String(P(P_GROOVE_DEPTH)) + "%)" +
+                       " - T" + juce::String(selTrack + 1) + " ACT/SHIFT-SEL";
+    dotText(g, clk.toUpperCase(), {180.0f, 24.0f, 580.0f, 24.0f}, 12.5f, DIM, juce::Justification::centredLeft);
+
+    /* Volca Active Step & Selection-Only Sequence Edit tools in top bar */
+    const bool holdOn = proc.isActiveHold();
+    box(g, rect(H_HOLD), AMB, holdOn, over(H_HOLD));
+    dotText(g, "HOLD", rect(H_HOLD).reduced(4.0f), 12.0f, AMB, juce::Justification::centred, holdOn || over(H_HOLD));
+    box(g, rect(H_ACT_ALL), CY, false, over(H_ACT_ALL));
+    dotText(g, "ALL", rect(H_ACT_ALL).reduced(4.0f), 12.0f, CY, juce::Justification::centred, over(H_ACT_ALL));
+    box(g, rect(H_COPY), LAV, false, over(H_COPY));
+    dotText(g, "COPY", rect(H_COPY).reduced(4.0f), 12.0f, LAV, juce::Justification::centred, over(H_COPY));
+    const int clipN = proc.clipboardCount();
+    box(g, rect(H_PASTE), LAV, clipN > 0, over(H_PASTE));
+    dotText(g, clipN > 0 ? ("PST " + juce::String(clipN)) : "PASTE", rect(H_PASTE).reduced(4.0f), 11.5f, LAV, juce::Justification::centred, clipN > 0 || over(H_PASTE));
+    box(g, rect(H_SEL_P), CY, false, over(H_SEL_P));
+    dotText(g, "P-  P+", rect(H_SEL_P).reduced(4.0f), 12.0f, CY, juce::Justification::centred, over(H_SEL_P));
+    box(g, rect(H_SEL_U), PU, false, over(H_SEL_U));
+    dotText(g, "M-  M+", rect(H_SEL_U).reduced(4.0f), 12.0f, PU, juce::Justification::centred, over(H_SEL_U));
+
     box(g, rect(H_AB_SEC), AMB, editSec == 1, over(H_AB_SEC));
     dotText(g, editSec ? "SEC B 17-32" : "SEC A 1-16", rect(H_AB_SEC).reduced(6.0f), 11.5f, AMB, juce::Justification::centred, editSec == 1 || over(H_AB_SEC));
     box(g, rect(H_RUN), CY, running, over(H_RUN));
@@ -354,10 +435,11 @@ void EditView::render(juce::Graphics &g)
     const int secOfs = editSec ? 16 : 0;
     const int splitPt = juce::jlimit(1, 31, P(P_AB_SPLIT));
     const int stepLen = juce::jlimit(1, 32, P(P_STEP_LEN));
+    const uint32_t selMask = selMaskVal();
     for (int s = 0; s < 2; s++) {
         const float y = SF_Y[s];
         const juce::Colour SC = s == 0 ? CY : PU;   /* SEQ 1: Mint Green, SEQ 2: Salmon Pink */
-        frame(g, {SF_X, y, SF_W, SF_H}, "SEQ " + juce::String(s + 1) + (editSec ? "  [B]" : "  [A]"), SC);
+        frame(g, {SF_X, y, SF_W, SF_H}, "SEQ " + juce::String(s + 1) + (editSec ? " (B)" : " (A)") + (selTrack == s ? " *" : ""), SC);
         const int len = abOn ? (editSec == 0 ? std::min(stepLen, splitPt) : std::min(stepLen, 32 - splitPt))
                              : juce::jlimit(1, 8, P(s ? P_LEN2 : P_LEN1));
         box(g, rect(H_LEN, s), SC, false, over(H_LEN, s));
@@ -377,12 +459,18 @@ void EditView::render(juce::Graphics &g)
             const int slot = (secOfs + c) & 31;
             const float x = CX0 + (float)c * CW;
             const bool used = c < len;
+            const bool isAct = m32.activeAt(slot);
+            const bool isSel = ((selMask >> slot) & 1u) != 0u;
             const bool play = running && (abOn ? (ph32 == slot) : (!editSec && ph8 == s * 8 + c));
             const juce::Rectangle<float> cellR(x + 2.0f, y + 14.0f, CW - 4.0f, SF_H - 22.0f);
             if (play) box(g, cellR, AMB, true, false, 5.0f);
-            else if (!used) { g.setColour(juce::Colour(0xffd7cec2).withAlpha(0.55f)); g.fillRoundedRectangle(cellR, 5.0f); }
+            else if (!used || !isAct) { g.setColour(juce::Colour(0xffd7cec2).withAlpha(0.58f)); g.fillRoundedRectangle(cellR, 5.0f); }
+            if (isSel && selTrack == s) {
+                g.setColour(PU.withAlpha(0.75f));
+                g.drawRoundedRectangle(cellR, 5.0f, 1.8f);
+            }
             const bool on = m32.gateAt(s, slot);
-            const float a = used ? 1.0f : 0.48f;
+            const float a = (used && isAct) ? 1.0f : 0.42f;
             box(g, rect(H_GATE, s, c), SC.withMultipliedAlpha(a), on, over(H_GATE, s, c));
             if (on) lit(g, rect(H_GATE, s, c).reduced(5.0f, 5.0f), SC, a);
             const float v = Engine::cellVolts32(prog, m32, s, slot);
@@ -408,7 +496,14 @@ void EditView::render(juce::Graphics &g)
             dotText(g, juce::String(rt + 1) + "X", rect(H_RAT, s, c).reduced(3.0f), 9.5f, SC, juce::Justification::centred, rt > 0);
             const int ch = 100 - m32.skip[s][slot];
             segKnob(g, rect(H_CHANCE, s, c), (float)ch / 100.0f, -2.4f, 2.4f, false, SC.withMultipliedAlpha(a));
-            dotText(g, juce::String(ch) + "%", {x + 54.0f, y + 186.0f, 52.0f, 14.0f}, 9.5f, ch < 100 ? SC : DIM);
+            dotText(g, juce::String(ch) + "%", {x + 54.0f, y + 182.0f, 52.0f, 14.0f}, 9.5f, ch < 100 ? SC : DIM);
+            /* Volca Active Step + Selection + Micro-timing badge */
+            const auto ar = rect(H_ACTIVE, s, c);
+            const juce::Colour acCol = isSel ? PU : (isAct ? CY : DIM);
+            box(g, ar, acCol, isAct || isSel, over(H_ACTIVE, s, c));
+            const int mu = m32.micro[s][slot];
+            juce::String actLbl = isAct ? (mu != 0 ? ((mu > 0 ? "+" : "") + juce::String(mu)) : "ACT") : "SKIP";
+            dotText(g, actLbl, ar.reduced(3.0f), 9.5f, acCol, juce::Justification::centred, isAct || isSel);
         }
     }
 
