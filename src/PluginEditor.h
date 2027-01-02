@@ -15,6 +15,7 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 #include "ui/EditView.h"
+#include "ui/PqControls.h"
 #include "../common/SwtdPicture.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
@@ -40,6 +41,7 @@ public:
     juce::String windowText() const;
     void programMenu(juce::Rectangle<int> screen);
     void settingsMenu(juce::Rectangle<int> screen);
+    void grooveMenu(juce::Rectangle<int> screen);
     void writeDialog();
     void stepProgram(int d);
     struct Live {
@@ -63,6 +65,10 @@ public:
     int overlay = 0;
     double overlayUntil = 0.0;
     void showOverlay(int what, double ms = 1400.0);
+
+    /* HOLZWEGpq shared panel state (4x4 matrix mode, A/B edit section, SEQ1/2 target, quick-save latch) */
+    pq::SharedUiState pqState;
+    std::vector<juce::Component::SafePointer<juce::Component>> pqRefresh;
 
     /* the patch cables: their jacks (out: true for an output), one being pulled */
     struct JackRef {
@@ -96,6 +102,7 @@ private:
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     juce::Rectangle<float> phoneR;
     std::unique_ptr<juce::Timer> holdTimer;
+    std::unique_ptr<juce::FileChooser> fileChooser;
 public:
     template <class T, class... A> T *add(A &&...a);
 };

@@ -43,10 +43,26 @@ public:
                   B_ROTATE_RESET, B_WRITE_SHIFT, B_WRITE_RESET, B_CHAIN_OFS, B_CHAIN_OFS_RESET, B_RECALL };
     void button(Button b, int seq = 0);
     void toggleBit(int cell);                /* a click on a bit's light: 0..7 SEQ1, 8..15 SEQ2 */
-    /* the EDIT view: a cell's voltage (-1000..1000), lock (0/1), skip chance (0..100), ratchets (0..3), bit (0/1) */
-    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT };
+    /* the EDIT view: a cell's voltage (-1000..1000), lock (0/1), skip chance (0..100), ratchets (0..3), bit (0/1),
+     * plus Seq32 micro-timing, velocity, gateLen, and Volca-style Active Step */
+    enum CellWhat { CELL_CV, CELL_LOCK, CELL_SKIP, CELL_RAT, CELL_BIT, CELL_MICRO, CELL_VEL, CELL_GATELEN, CELL_ACTIVE };
     void setCell(int what, int seq, int cell, int v);
+    void setCell32(int what, int seq, int step, int v);
+    void setSeq32(const Seq32 &s);
+    void setActiveMask(uint32_t mask);
+    void editSelectedSteps(int track, uint32_t selMask, int op, int arg);
+    int  copySelected(int track, uint32_t selMask);
+    int  pasteSelected(int track, uint32_t dstMask);
+    int  clipboardCount() const { return clip.count; }
+    void setGrooveBank(const GrooveBank &gb);
+    const GrooveBank &grooves() const { return grooveBank; }
+    void setRecTrack(int s);
+    void setGrooveDepthPreset(int idx);      /* 0..6 -> -400, -200, -100, 0, +100, +200, +400 % */
+    void applyCombo(int comboIdx);           /* 0..NCOMBO-1 curated multi-stage recipe */
+    void shiftSeq32(int track, int delta);   /* rotate active AB section steps by delta (-1/+1) */
+    void freezeTransformToSeq32();           /* bake active transformed phrase into mem32 & reset warp */
     static float cellVolts(const Program &p, const SeqMem &m, int seq, int cell);
+    static float cellVolts32(const Program &p, const Seq32 &m, int seq, int step);
     /* the host's transport */
     void host(bool playing, double ppq, double bpm);
     void render(float *L, float *R, int n);
@@ -54,8 +70,14 @@ public:
     /* the panel's lights and the program's memory */
     const SeqMem &seqMem() const { return mem; }
     const SeqMem &bufMem() const { return buf; }
+    const Seq32 &seq32Mem() const { return mem32; }
+    const Seq32 &buf32Mem() const { return buf32; }
+    const TransformedTrack &transformedTrack(int s) const;
     int playHead(int s) const;
     int writeHead(int s) const;
+    int playHead32(int s) const;
+    int activeSection() const;               /* 0 = A, 1 = B */
+    float sectionPhase() const;              /* 0..1 continuous phase within active AB section */
     float led(int what) const;               /* 0 clock, 1 EG1, 2 EG2, 3 run */
     float jackLevel(int out) const { return out >= 0 && out < NOUT ? outShow[out] : 0.0f; }
     float meter() const { return meterLvl; }
@@ -68,6 +90,9 @@ public:
 private:
     Program prog;
     SeqMem mem, buf;
+    Seq32 mem32, buf32;
+    StepClipboard clip;
+    GrooveBank grooveBank;
     float sr = 44100.0f;
     bool finishOn = true;
     float outShow[NOUT] = {}, meterLvl = 0.0f;

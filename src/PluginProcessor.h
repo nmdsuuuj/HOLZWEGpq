@@ -9,7 +9,9 @@
 #include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include "Banks.h"
 #include "Engine.h"
+#include "Randomizer.h"
 #include "SwtdMidiLearn.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
@@ -62,11 +64,49 @@ public:
     int value(int p) const;
     void setValue(int p, int v);
 
-    enum Cmd { C_BUTTON, C_TOGGLE, C_PANIC, C_CELL };
-    void command(Cmd c, int v = 0);
+    enum Cmd { C_BUTTON, C_TOGGLE, C_PANIC, C_CELL, C_CELL32, C_SHIFT32, C_FREEZE_BAKE, C_REC_TRACK,
+               C_ACTIVE_MASK, C_SEL_EDIT, C_SEL_PASTE };
+    void command(Cmd c, int v = 0, int a = 0, int b = 0, uint32_t m = 0u);
     void button(hw::Engine::Button b, int seq = 0) { command(C_BUTTON, (int)b * 2 + (seq ? 1 : 0)); }
     /* the EDIT view: a cell's voltage, lock, skip, ratchets or bit (hw::Engine::CellWhat) */
     void setCell(int what, int seq, int cell, int v) { command(C_CELL, ((what & 7) << 16) | ((seq & 1) << 15) | ((cell & 7) << 12) | ((v + 1000) & 0xfff)); }
+    void setCell32(int what, int seq, int step, int v) { command(C_CELL32, v, (what & 15) | ((seq & 1) << 4), step & 31); }
+    void shiftSeq32(int track, int delta) { command(C_SHIFT32, delta, track, 0); }
+    void freezeTransformToSeq32();
+    void setRecTrack(int s) { command(C_REC_TRACK, s ? 1 : 0); }
+    void setGrooveDepthPreset(int idx);
+    void applyCombo(int comboIdx);
+
+    /* Volca Sample Active Step + HOLD + Selection-Only Sequence Edit & Copy/Paste */
+    void setActiveStep(int step, bool on);
+    void setActiveMask(uint32_t mask);
+    void toggleActiveHold();
+    bool isActiveHold() const { return activeHoldOn; }
+    void resetAllActiveSteps();
+    void editSelectedSteps(int track, uint32_t selMask, int op, int arg);
+    int  copySelectedSteps(int track, uint32_t selMask);
+    int  pasteSelectedSteps(int track, uint32_t dstMask);
+    int  clipboardCount() const { return stepClip.count; }
+
+    /* Swappable External Groove Packs (JSON pack import/export & 1-bar MIDI groove template import) */
+    hw::GrooveBank grooveBankShown() const;
+    juce::String grooveName(int idx) const;
+    bool loadGroovePackJson(const juce::File &file);
+    bool exportGroovePackJson(const juce::File &file) const;
+    bool importMidiGrooveToSlot(const juce::File &file, int slotIdx);
+    void resetFactoryGrooves();
+
+    /* Phase 3: 64 Sequence Patterns (16x4), 128 Voice Snapshots (16x8), Section Randomizers */
+    void savePattern(int bank, int slot);
+    bool loadPattern(int bank, int slot);
+    void saveSnapshot(int bank, int slot);
+    bool loadSnapshot(int bank, int slot);
+    bool patternUsed(int bank, int slot) const;
+    bool snapshotUsed(int bank, int slot) const;
+    void randomizeSection(hw::RndSection sec);
+
+    int activePatBank = 0, activePatSlot = 0;
+    int activeSnapBank = 0, activeSnapSlot = 0;
 
     /* the patch cables (message thread) */
     std::vector<hw::Cable> cables() const;
@@ -74,11 +114,15 @@ public:
 
     /* what the engine shows (the panel's lights) */
     std::atomic<int> playHead[2] = {}, writeHead[2] = {};
+    std::atomic<int> playHead32[2] = {}, activeSection{0};
+    std::atomic<float> sectionPhase{0.0f};
     std::atomic<float> led[6] = {};
     std::atomic<float> jack[hw::NOUT] = {};
     std::atomic<float> meter{0.0f}, midiLed{0.0f};
     std::atomic<int> lenWant[2] = {{-1}, {-1}};
     hw::SeqMem seqShown() const;
+    hw::Seq32 seq32Shown() const;
+    hw::TransformedTrack xformShown(int s) const;
     juce::MidiKeyboardState keyboardState;
     juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.9f};
@@ -119,15 +163,24 @@ private:
     juce::RangedAudioParameter *params[hw::NPARAM] = {};
     int16_t sent[hw::NPARAM] = {};
     int program = 0;
+    uint32_t uiRng = 0x517cc1b7u;
 
     mutable juce::SpinLock progLock, seqLock;
     hw::Program pending, live;
     hw::SeqMem seqSnap, bufSnap;
-    std::atomic<bool> pendingSet{false}, cablesSet{false};
+    hw::Seq32 seq32Snap, buf32Snap;
+    hw::TransformedTrack xformSnap[2];
+    hw::BankMemory banks;
+    hw::GrooveBank grooveBank, pendingGrooveBank;
+    hw::StepClipboard stepClip, pendingClip;
+    bool activeHoldOn = false;
+    uint32_t heldActiveBackup = 0xFFFFFFFFu;
+    std::atomic<bool> pendingSet{false}, cablesSet{false}, grooveSet{false};
     hw::Program editKept;
 
     struct Command {
-        int c, v;
+        int c, v, a, b;
+        uint32_t m;
     };
     juce::AbstractFifo fifo{256};
     std::array<Command, 256> cmds;

@@ -5,8 +5,10 @@
  * host's clock drives them, every program and every one-cable patch (and a screaming one) stays finite and under
  * -3 dBFS (the ear's guard), CC 74 never holds the cutoff, and nothing costs anything when nothing plays.
  * Run: build-tests/engine_tests (exit 1 on a failure). */
+#include "Banks.h"
 #include "Engine.h"
 #include "Presets.h"
+#include "Randomizer.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -483,6 +485,378 @@ int main()
         programInit(p);
         float v = Engine::cellVolts(p, p.seq, 0, 0);
         CHECK(std::isfinite(v), "cellVolts");
+    }
+    /* ---- Phase 1: Persian, Arab (quarter-tone Maqam Rast), and Indian bright scales ---- */
+    {
+        /* Persian (idx 5): 0, 100, 400, 500, 600, 800, 1100 cents */
+        float pCents = quantizeVolts(620.0f / 1200.0f, 5, 0) * 1200.0f;
+        CHECK(std::fabs(pCents - 600.0f) < 1.0f, "Persian quantize 620c -> %.1fc (want 600c)", pCents);
+        /* Maqam Rast (QT, idx 7): 0, 200, 350, 500, 700, 900, 1050 cents */
+        float rCents = quantizeVolts(340.0f / 1200.0f, 7, 0) * 1200.0f;
+        CHECK(std::fabs(rCents - 350.0f) < 1.0f, "Maqam Rast QT 340c -> %.1fc (want 350c)", rCents);
+        float r7Cents = quantizeVolts(1060.0f / 1200.0f, 7, 0) * 1200.0f;
+        CHECK(std::fabs(r7Cents - 1050.0f) < 1.0f, "Maqam Rast QT 1060c -> %.1fc (want 1050c)", r7Cents);
+        /* Hamsadhwani (idx 11): 0, 200, 400, 700, 1100 cents */
+        float hCents = quantizeVolts(500.0f / 1200.0f, 11, 0) * 1200.0f;
+        CHECK(std::fabs(hCents - 400.0f) < 1.0f, "Hamsadhwani 500c -> %.1fc (want 400c)", hCents);
+    }
+    /* ---- Phase 1: 3D Groove (±400%, 7-point quick presets, smooth warp vs overtaking overlap) ---- */
+    {
+        float smoothPh[16], overPh[16];
+        computeGroovePhases(1, 16, 400.0f, 0.0f, smoothPh);   /* Reggae One Drop +400%, monotonic warp */
+        computeGroovePhases(1, 16, 400.0f, 1.0f, overPh);     /* Reggae One Drop +400%, full overtake */
+        int monoBreaks = 0, overBreaks = 0;
+        for (int i = 1; i < 16; i++) {
+            if (smoothPh[i] < smoothPh[i - 1]) monoBreaks++;
+            if (overPh[i] < overPh[i - 1]) overBreaks++;
+        }
+        CHECK(monoBreaks <= 1, "smooth +400%% groove broke monotonicity (%d wraps)", monoBreaks);
+        CHECK(overBreaks >= 2, "overtake +400%% groove did not overtake neighbors (%d inversions)", overBreaks);
+        /* Verify Reggae One Drop accent & gate contrast (recognizable even on solo hat) */
+        float accDown = grooveAccent(1, 8, 100.0f), accGhost = grooveAccent(1, 1, 100.0f);
+        float gtOpen = grooveGate(1, 6, 100.0f), gtChoke = grooveGate(1, 1, 100.0f);
+        CHECK(accDown > accGhost * 1.4f, "Reggae One Drop accent contrast too weak (%.2f vs %.2f)", accDown, accGhost);
+        CHECK(gtOpen > gtChoke * 1.6f, "Reggae One Drop hat gate contrast too weak (%.2f vs %.2f)", gtOpen, gtChoke);
+
+        /* Audio safety across all 16 grooves at -400% and +400% with full overlap */
+        int bad = 0;
+        for (int g = 0; g < NGROOVE; g++) {
+            for (int preset : {0, 6}) {
+                Engine e;
+                e.prepare(SR);
+                Program p = FACTORY[0];
+                p.p[P_GROOVE] = (int16_t)g;
+                p.p[P_GROOVE_OVERLAP] = 1000;
+                p.p[P_TEMPO] = 650;
+                p.p[P_RUN] = 1;
+                e.setProgram(p);
+                e.setGrooveDepthPreset(preset);
+                Run r = play(e, (int)SR / 2);
+                if (!r.finite || r.peak > 0.7080f) bad++;
+            }
+        }
+        CHECK(bad == 0, "%d extreme ±400%% groove runs broke safety guard", bad);
+    }
+    /* ---- Phase 1: 32-step shared AB Loop (1:1 visits all 32, 2:1 ratio, step length, split point) ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_AB_SPLIT] = 16;
+        p.p[P_AB_RATIO] = 1; /* 1:1 (A-B) */
+        p.p[P_TEMPO] = 900;
+        p.p[P_RUN] = 1;
+        for (int i = 0; i < 32; i++) {
+            p.seq32.setGate(0, i, true);
+            p.seq32.setGate(1, i, true);
+            p.seq32.cv[0][i] = (int16_t)((i - 16) * 40);
+            p.seq32.cv[1][i] = (int16_t)((16 - i) * 40);
+        }
+        e.setProgram(p);
+        bool seen0[32] = {}, seen1[32] = {};
+        std::vector<float> L(64), R(64);
+        for (int b = 0; b < 3000; b++) {
+            e.render(L.data(), R.data(), 64);
+            seen0[e.playHead32(0) & 31] = true;
+            seen1[e.playHead32(1) & 31] = true;
+        }
+        int c0 = 0, c1 = 0;
+        for (int i = 0; i < 32; i++) { c0 += seen0[i]; c1 += seen1[i]; }
+        CHECK(c0 == 32 && c1 == 32, "AB 1:1 saw %d / %d of 32 steps", c0, c1);
+
+        /* Verify 2:1 ratio (A twice as often as B) across complete A-A-B cycles */
+        p.p[P_AB_RATIO] = 2; /* 2:1 (A-A-B) */
+        p.p[P_STEP_LEN] = 8;
+        e.setProgram(p);
+        int inA = 0, inB = 0, prevSec = 0, cycles = 0;
+        for (int b = 0; b < 8000 && cycles < 6; b++) {
+            e.render(L.data(), R.data(), 64);
+            int sec = e.activeSection();
+            if (prevSec == 1 && sec == 0) cycles++;
+            if (cycles < 6) {
+                if (sec == 0) inA++;
+                else inB++;
+            }
+            prevSec = sec;
+        }
+        float ratio = (float)inA / (float)std::max(1, inB);
+        CHECK(cycles == 6 && ratio > 1.9f && ratio < 2.1f, "AB 2:1 time ratio A/B = %.2f (cycles=%d, want 2.0)", ratio, cycles);
+
+        /* Verify asymmetric split 24+8 */
+        p.p[P_AB_RATIO] = 1;
+        p.p[P_AB_SPLIT] = 24;
+        p.p[P_STEP_LEN] = 24;
+        e.setProgram(p);
+        bool seenSplit[32] = {};
+        for (int b = 0; b < 3500; b++) {
+            e.render(L.data(), R.data(), 64);
+            seenSplit[e.playHead32(0) & 31] = true;
+        }
+        int cs = 0;
+        for (int i = 0; i < 32; i++) cs += seenSplit[i];
+        CHECK(cs == 32, "AB asymmetric split 24+8 saw %d of 32 steps", cs);
+    }
+    /* ---- Phase 1: Unquantized real-time recording & continuous QUANT_AMT morph ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_AB_SPLIT] = 16;
+        p.p[P_AB_RATIO] = 0; /* A Only */
+        p.p[P_TEMPO] = 500;  /* ~94.9 BPM -> ~7593 samples/step at 48k */
+        p.p[P_REC] = 1;
+        p.p[P_RUN] = 1;
+        p.p[P_QUANT_AMT] = 0; /* pure unquantized playback */
+        p.seq32 = Seq32{};
+        e.setProgram(p);
+        /* Advance ~2.32 steps into Section A, then record note 67 (G4) held for ~0.7 steps */
+        play(e, 17600);
+        e.noteOn(67, 0.85f);
+        play(e, 5300);
+        e.noteOff(67);
+        const Seq32 rec = e.seq32Mem();
+        int recSlot = -1;
+        for (int i = 0; i < 16; i++) if (rec.gateAt(0, i)) recSlot = i;
+        CHECK(recSlot >= 0, "unquantized recording did not capture gate");
+        if (recSlot >= 0) {
+            CHECK(std::abs(rec.micro[0][recSlot]) >= 120,
+                  "unquantized recording micro offset too small (%d)", (int)rec.micro[0][recSlot]);
+            CHECK(rec.vel[0][recSlot] > 90, "recorded velocity %d too low", (int)rec.vel[0][recSlot]);
+            CHECK(rec.gateLen[0][recSlot] >= 40 && rec.gateLen[0][recSlot] <= 120,
+                  "recorded gateLen %d out of expected range", (int)rec.gateLen[0][recSlot]);
+
+            /* Measure first trigger sample with QUANT_AMT=0 (raw) vs QUANT_AMT=1000 (quantized) */
+            auto firstTrigSample = [&](int qAmt) {
+                Engine t;
+                t.prepare(SR);
+                Program q = p;
+                q.p[P_REC] = 0;
+                q.p[P_QUANT_AMT] = (int16_t)qAmt;
+                q.seq32 = rec;
+                t.setProgram(q);
+                std::vector<float> L(16), R(16);
+                for (int s = 0; s < (int)SR * 3; s += 16) {
+                    t.render(L.data(), R.data(), 16);
+                    if (t.led(4) > 0.5f) return s;
+                }
+                return -1;
+            };
+            int tRaw = firstTrigSample(0);
+            int tQ = firstTrigSample(1000);
+            CHECK(tRaw >= 0 && tQ >= 0 && std::abs(tRaw - tQ) > 600,
+                  "QUANT_AMT morph did not shift timing (raw=%d, quant=%d)", tRaw, tQ);
+        }
+    }
+    /* ---- Phase 1: Sequence Freeze stops CORRUPT in both legacy and 32-step AB mode ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[0];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_CORRUPT1] = 1000;
+        p.p[P_FREEZE] = 1;
+        p.p[P_TEMPO] = 900;
+        p.p[P_RUN] = 1;
+        p.seq32.gate[0] = 0xAAAAAAAAu;
+        for (int i = 0; i < 32; i++) p.seq32.cv[0][i] = (int16_t)(i * 25 - 400);
+        e.setProgram(p);
+        Seq32 before = e.seq32Mem();
+        play(e, (int)SR * 2);
+        Seq32 after = e.seq32Mem();
+        bool same = before.gate[0] == after.gate[0];
+        for (int i = 0; i < 32; i++) same = same && before.cv[0][i] == after.cv[0][i];
+        CHECK(same, "FREEZE failed to stop CORRUPT in 32-step AB mode");
+    }
+    /* ---- Phase 2: Pitch ±400% reflection + PLAYED / UNPLAYED attractors ---- */
+    {
+        Seq32 s{};
+        /* Record only C (0c) and G (700c) inside Major scale (0,200,400,500,700,900,1100) */
+        const int16_t cvs[4] = {0, 117, 0, 117};
+        for (int i = 0; i < 4; i++) {
+            s.setGate(0, i * 4, true);
+            s.cv[0][i * 4] = cvs[i];
+        }
+        XformParams xp;
+        xp.scaleIdx = 2; /* Bilawal (Major) */
+        xp.pitchWarp = -250; /* reflect & invert at -250% */
+        xp.pitchAttract = 1; /* PLAYED: must stay on C or G (0c or 700c) */
+        TransformedTrack tPlayed, tUnplayed;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tPlayed);
+        xp.pitchAttract = 2; /* UNPLAYED: must land ONLY on {200, 400, 500, 900, 1100} cents */
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tUnplayed);
+        CHECK(tPlayed.count == 4 && tUnplayed.count == 4, "attractor event counts %d / %d", tPlayed.count, tUnplayed.count);
+        int badPlayed = 0, badUnplayed = 0;
+        for (int i = 0; i < tPlayed.count; i++) {
+            int pc = ((int)std::lround(tPlayed.ev[i].volts * 1200.0f) % 1200 + 1200) % 1200;
+            if (std::abs(pc - 0) > 25 && std::abs(pc - 700) > 25 && std::abs(pc - 1200) > 25) badPlayed++;
+        }
+        for (int i = 0; i < tUnplayed.count; i++) {
+            int pc = ((int)std::lround(tUnplayed.ev[i].volts * 1200.0f) % 1200 + 1200) % 1200;
+            if (std::abs(pc - 0) <= 25 || std::abs(pc - 700) <= 25 || std::abs(pc - 1200) <= 25) badUnplayed++;
+        }
+        CHECK(badPlayed == 0, "PLAYED attractor escaped recorded pitch classes (%d)", badPlayed);
+        CHECK(badUnplayed == 0, "UNPLAYED attractor landed on played pitch classes (%d)", badUnplayed);
+    }
+    /* ---- Phase 2: Pitch<->Rhythm swap, Bass<->Melody morph, Scatter, Torsion 5v7, Slice, Combo & Freeze ---- */
+    {
+        Seq32 s{};
+        for (int i = 0; i < 8; i++) {
+            s.setGate(0, i * 2, true);
+            s.cv[0][i * 2] = (int16_t)(-300 + i * 95);
+        }
+        /* Pitch <-> Rhythm transmutation changes both phases and pitches */
+        XformParams xp;
+        xp.swapMode = 2;
+        TransformedTrack tRaw, tSwap;
+        XformParams xpRaw;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpRaw, tRaw);
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xp, tSwap);
+        float phDiff = 0.0f;
+        for (int i = 0; i < std::min(tRaw.count, tSwap.count); i++)
+            phDiff += std::fabs(tRaw.ev[i].phase - tSwap.ev[i].phase);
+        CHECK(phDiff > 0.25f, "Pitch<->Rhythm transmutation did not alter timing (diff=%.3f)", phDiff);
+
+        /* Bass <-> Melody morph shifts average pitch lower for Bass and higher for Melody */
+        XformParams xpBass, xpMel;
+        xpBass.bassMel = -450;
+        xpMel.bassMel = 450;
+        TransformedTrack tBass, tMel;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpBass, tBass);
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpMel, tMel);
+        auto avgV = [](const TransformedTrack &t) {
+            float sum = 0.0f;
+            for (int i = 0; i < t.count; i++) sum += t.ev[i].volts;
+            return t.count > 0 ? sum / (float)t.count : 0.0f;
+        };
+        CHECK(avgV(tBass) + 1.0f < avgV(tMel), "Bass<->Melody morph register shift too small (%.2f vs %.2f V)", avgV(tBass), avgV(tMel));
+
+        /* Scatter firework expands event count; Slice thins it back toward minimalism */
+        XformParams xpFw;
+        xpFw.scatter = 420;
+        TransformedTrack tFw, tSliced;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpFw, tFw);
+        xpFw.slice = 850;
+        buildTransformedTrack(s, 0, 0, 16, 0, 0, xpFw, tSliced);
+        CHECK(tFw.count > tRaw.count, "Firework scatter did not expand notes (%d vs %d)", tFw.count, tRaw.count);
+        CHECK(tSliced.count < tFw.count, "Slice cross-section did not thin firework (%d vs %d)", tSliced.count, tFw.count);
+
+        /* All 12 Combos + Engine freezeTransformToSeq32 stay safe and finite */
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[4];
+        e.setProgram(p);
+        e.setParam(P_RUN, 1);
+        int badCombo = 0;
+        for (int c = 0; c < NCOMBO; c++) {
+            e.applyCombo(c);
+            Run r = play(e, (int)SR / 4);
+            if (!r.finite || r.peak > 0.7080f) badCombo++;
+        }
+        CHECK(badCombo == 0, "%d transform combos broke audio guard", badCombo);
+        e.applyCombo(2); /* 5v7 Firework */
+        e.freezeTransformToSeq32();
+        CHECK(e.seq32Mem().gate[0] != 0u, "freezeTransformToSeq32 produced empty pattern");
+    }
+    /* ---- Phase 3: Independent 64 Pattern (16x4) & 128 Snapshot (16x8) Banks + Separate Patch Randomizer ---- */
+    {
+        BankMemory banks;
+        Program a = FACTORY[4]; /* DUB One Drop Sub */
+        Program b = FACTORY[12]; /* PERSIAN Mirage */
+        banks.savePattern(2, 11, a);
+        banks.saveSnapshot(6, 14, b);
+        CHECK(banks.patternUsed(2, 11) && !banks.patternUsed(0, 0), "pattern bank used flag mismatch");
+        CHECK(banks.snapshotUsed(6, 14) && !banks.snapshotUsed(0, 0), "snapshot bank used flag mismatch");
+
+        /* Load voice snapshot B onto running sequence A: voice & cables change, sequence stays A! */
+        Program mix = a;
+        CHECK(banks.loadSnapshot(6, 14, mix), "loadSnapshot failed");
+        CHECK(mix.p[P_CUTOFF] == b.p[P_CUTOFF] && mix.p[P_FOLD] == b.p[P_FOLD], "snapshot did not load voice params");
+        CHECK(mix.cab[0].out == b.cab[0].out && mix.cab[0].in == b.cab[0].in, "snapshot did not load patch cables");
+        CHECK(mix.seq32.gate[0] == a.seq32.gate[0] && mix.p[P_GROOVE] == a.p[P_GROOVE],
+              "snapshot overwrote sequence pattern!");
+
+        /* Randomizer: RND_VOICE_ALL must NOT touch cables; RND_PATCH must ONLY touch cables */
+        uint32_t rng = 0xCAFEBABEu;
+        Program rv = a;
+        rv.cab[0] = Cable{O_MVCO, I_CUTOFF};
+        randomizeProgram(rv, RND_VOICE_ALL, rng);
+        CHECK(rv.cab[0].out == O_MVCO && rv.cab[0].in == I_CUTOFF, "RND_VOICE_ALL modified patch cables!");
+        CHECK(rv.seq32.gate[0] == a.seq32.gate[0], "RND_VOICE_ALL modified sequence!");
+
+        Program rp = a;
+        randomizeProgram(rp, RND_PATCH, rng);
+        CHECK(rp.p[P_CUTOFF] == a.p[P_CUTOFF] && rp.p[P_VCO_FREQ] == a.p[P_VCO_FREQ],
+              "RND_PATCH modified voice knobs!");
+        int nCab = 0;
+        for (int i = 0; i < NCABLE; i++) if (rp.cab[i].out >= 0 && rp.cab[i].in >= 0) nCab++;
+        CHECK(nCab >= 2 && nCab <= 6, "RND_PATCH generated %d cables (want 2..6)", nCab);
+    }
+    /* ---- Phase 5: Volca Sample Active Step, Selection-Only Edits, Copy/Paste & Swappable GrooveBank ---- */
+    {
+        Engine e;
+        e.prepare(SR);
+        Program p = FACTORY[4];
+        p.p[P_AB_MODE] = 1;
+        p.p[P_AB_RATIO] = 0; /* A Only */
+        p.p[P_STEP_LEN] = 16;
+        p.p[P_TEMPO] = 880;
+        p.p[P_RUN] = 1;
+        p.seq32.gate[0] = 0xFFFFu;
+        for (int i = 0; i < 16; i++) {
+            p.seq32.cv[0][i] = (int16_t)(i * 50);
+            p.seq32.micro[0][i] = (int16_t)((i - 8) * 10);
+        }
+        /* Disable steps 3, 5, 7, 10, 14 -> only 11 active steps should play */
+        uint32_t actMask = 0xFFFFFFFFu & ~((1u << 3) | (1u << 5) | (1u << 7) | (1u << 10) | (1u << 14));
+        p.seq32.activeMask = actMask;
+        e.setProgram(p);
+        bool seen[16] = {};
+        std::vector<float> L(64), R(64);
+        for (int b = 0; b < 1500; b++) {
+            e.render(L.data(), R.data(), 64);
+            seen[e.playHead32(0) & 15] = true;
+        }
+        int activeSeen = 0, inactiveSeen = 0;
+        for (int i = 0; i < 16; i++) {
+            if ((actMask >> i) & 1u) activeSeen += seen[i];
+            else inactiveSeen += seen[i];
+        }
+        CHECK(activeSeen == 11 && inactiveSeen == 0,
+              "Active Step saw %d/11 active and %d/5 inactive steps", activeSeen, inactiveSeen);
+
+        /* Selection-only sequence edits: pitch +120 & micro +40 ONLY on steps 0..3 */
+        uint32_t selA = 0x000Fu;
+        int16_t origCv0 = e.seq32Mem().cv[0][0], origCv4 = e.seq32Mem().cv[0][4];
+        int16_t origMicro0 = e.seq32Mem().micro[0][0], origMicro4 = e.seq32Mem().micro[0][4];
+        e.editSelectedSteps(0, selA, SEL_PITCH_DELTA, 120);
+        e.editSelectedSteps(0, selA, SEL_MICRO_DELTA, 40);
+        CHECK(e.seq32Mem().cv[0][0] == origCv0 + 120 && e.seq32Mem().cv[0][4] == origCv4,
+              "SEL_PITCH_DELTA leaked outside selection");
+        CHECK(e.seq32Mem().micro[0][0] == origMicro0 + 40 && e.seq32Mem().micro[0][4] == origMicro4,
+              "SEL_MICRO_DELTA leaked outside selection");
+
+        /* Copy selected steps 0..3 and paste onto selected steps 8..11 */
+        int copied = e.copySelected(0, selA);
+        int pasted = e.pasteSelected(0, 0x0F00u);
+        CHECK(copied == 4 && pasted == 4, "copy/paste count %d/%d", copied, pasted);
+        CHECK(e.seq32Mem().cv[0][8] == e.seq32Mem().cv[0][0] && e.seq32Mem().micro[0][9] == e.seq32Mem().micro[0][1],
+              "pasted steps do not match copied pitch/micro-timing");
+
+        /* Swappable GrooveBank: load custom groove slot 1 and verify timing changes */
+        GrooveBank gb;
+        gb.loadFactory();
+        gb.slot[1].timing[1] = 28;
+        gb.custom[1] = true;
+        float phFactory[16], phCustom[16];
+        computeGroovePhases(1, 16, 100.0f, 0.0f, phFactory, nullptr);
+        computeGroovePhases(1, 16, 100.0f, 0.0f, phCustom, &gb);
+        CHECK(std::fabs(phCustom[1] - phFactory[1]) > 0.005f, "custom GrooveBank did not affect phase");
+        e.setGrooveBank(gb);
+        CHECK(e.grooves().slot[1].timing[1] == 28 && e.grooves().custom[1], "Engine::setGrooveBank did not store bank");
     }
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;

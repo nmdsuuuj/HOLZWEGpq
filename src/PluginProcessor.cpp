@@ -46,9 +46,13 @@ HolzwegProcessor::HolzwegProcessor()
         params[p] = apvts.getParameter(PARAMS[p].id);
     welcome::firstRun("HOLZWEG", winsize::file("HOLZWEG").existsAsFile());
     loadUserPrograms();
+    grooveBank.loadFactory();
+    pendingGrooveBank = grooveBank;
     live = FACTORY[0];
     seqSnap = FACTORY[0].seq;
     bufSnap = FACTORY[0].buf;
+    seq32Snap = FACTORY[0].seq32;
+    buf32Snap = FACTORY[0].buf32;
     applyProgram(FACTORY[0], true);
     setupRemote();
 }
@@ -94,15 +98,314 @@ void HolzwegProcessor::setValue(int p, int v)
     swtd::gestureEnd(q);
 }
 
-void HolzwegProcessor::command(Cmd c, int v)
+void HolzwegProcessor::command(Cmd c, int v, int a, int b, uint32_t m)
 {
     int s1, n1, s2, n2;
     fifo.prepareToWrite(1, s1, n1, s2, n2);
     if (n1 > 0)
-        cmds[(size_t)s1] = {(int)c, v};
+        cmds[(size_t)s1] = {(int)c, v, a, b, m};
     else if (n2 > 0)
-        cmds[(size_t)s2] = {(int)c, v};
+        cmds[(size_t)s2] = {(int)c, v, a, b, m};
     fifo.finishedWrite(n1 + n2);
+}
+
+void HolzwegProcessor::setGrooveDepthPreset(int idx)
+{
+    if (idx < 0 || idx >= NGROOVE_PRESET) return;
+    setValue(P_GROOVE_DEPTH, GROOVE_DEPTH_PRESETS[idx]);
+}
+
+void HolzwegProcessor::applyCombo(int comboIdx)
+{
+    if (comboIdx < 0 || comboIdx >= NCOMBO) return;
+    const ComboRecipe &c = COMBOS[comboIdx];
+    setValue(P_COMBO, comboIdx);
+    setValue(P_TIME_WARP, c.timeWarp);
+    setValue(P_TIME_CURVE, c.timeCurve);
+    setValue(P_PITCH_WARP, c.pitchWarp);
+    setValue(P_PITCH_ATTRACT, c.attract);
+    setValue(P_SPLIT_MODE, c.split);
+    setValue(P_SWAP_MODE, c.swap);
+    setValue(P_STORY_MODE, c.story);
+    setValue(P_STORY_AMT, c.storyAmt);
+    setValue(P_BASS_MELODY, c.bassMel);
+    setValue(P_SCATTER, c.scatter);
+    setValue(P_TORSION, c.torsion);
+    setValue(P_SLICE, c.slice);
+}
+
+void HolzwegProcessor::freezeTransformToSeq32()
+{
+    command(C_FREEZE_BAKE);
+    applyCombo(0);
+}
+
+void HolzwegProcessor::setActiveStep(int step, bool on)
+{
+    if (value(P_AB_MODE) == 0) setValue(P_AB_MODE, 1);
+    setCell32(Engine::CELL_ACTIVE, 0, step & 31, on ? 1 : 0);
+}
+
+void HolzwegProcessor::setActiveMask(uint32_t mask)
+{
+    if (value(P_AB_MODE) == 0) setValue(P_AB_MODE, 1);
+    command(C_ACTIVE_MASK, 0, 0, 0, mask);
+}
+
+void HolzwegProcessor::toggleActiveHold()
+{
+    if (!activeHoldOn) {
+        heldActiveBackup = seq32Shown().activeMask;
+        activeHoldOn = true;
+    } else {
+        activeHoldOn = false;
+        setActiveMask(heldActiveBackup);
+    }
+}
+
+void HolzwegProcessor::resetAllActiveSteps()
+{
+    activeHoldOn = false;
+    heldActiveBackup = 0xFFFFFFFFu;
+    setActiveMask(0xFFFFFFFFu);
+}
+
+void HolzwegProcessor::editSelectedSteps(int track, uint32_t selMask, int op, int arg)
+{
+    if (selMask == 0u) return;
+    if (value(P_AB_MODE) == 0) setValue(P_AB_MODE, 1);
+    command(C_SEL_EDIT, arg, track ? 1 : 0, op, selMask);
+}
+
+int HolzwegProcessor::copySelectedSteps(int track, uint32_t selMask)
+{
+    const Seq32 m = seq32Shown();
+    return hw::copySelectedSteps(m, track ? 1 : 0, selMask, stepClip);
+}
+
+int HolzwegProcessor::pasteSelectedSteps(int track, uint32_t dstMask)
+{
+    if (stepClip.count <= 0 || dstMask == 0u) return 0;
+    if (value(P_AB_MODE) == 0) setValue(P_AB_MODE, 1);
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        pendingClip = stepClip;
+    }
+    command(C_SEL_PASTE, 0, track ? 1 : 0, 0, dstMask);
+    int dstCnt = 0;
+    for (int i = 0; i < NSTEP32; i++) if ((dstMask >> i) & 1u) dstCnt++;
+    return dstCnt;
+}
+
+hw::GrooveBank HolzwegProcessor::grooveBankShown() const
+{
+    juce::SpinLock::ScopedLockType lock(progLock);
+    return grooveBank;
+}
+
+juce::String HolzwegProcessor::grooveName(int idx) const
+{
+    idx = juce::jlimit(0, NGROOVE - 1, idx);
+    juce::SpinLock::ScopedLockType lock(progLock);
+    return juce::String(grooveBank.slot[idx].name);
+}
+
+bool HolzwegProcessor::loadGroovePackJson(const juce::File &file)
+{
+    const juce::var root = juce::JSON::parse(file);
+    if (!root.isArray() && !root.isObject()) return false;
+    const juce::var arr = root.isArray() ? root : root.getProperty("grooves", juce::var());
+    if (!arr.isArray() || arr.size() <= 0) return false;
+    GrooveBank next = grooveBankShown();
+    int loaded = 0;
+    for (int i = 0; i < arr.size() && i < NGROOVE; i++) {
+        const auto &item = arr[i];
+        if (!item.isObject()) continue;
+        const int slotIdx = item.hasProperty("slot") ? juce::jlimit(0, NGROOVE - 1, (int)item["slot"]) : i;
+        auto &sl = next.slot[slotIdx];
+        if (item.hasProperty("name")) {
+            juce::String nm = item["name"].toString().substring(0, 23);
+            std::memset(sl.name, 0, sizeof sl.name);
+            std::strncpy(sl.name, nm.toRawUTF8(), sizeof(sl.name) - 1);
+        }
+        auto readArr = [](const juce::var &v, auto assign) {
+            if (!v.isArray()) return;
+            for (int k = 0; k < 16 && k < v.size(); k++) assign(k, (int)v[k]);
+        };
+        readArr(item["timing"], [&](int k, int val) { sl.timing[k] = (int8_t)juce::jlimit(-50, 50, val); });
+        readArr(item["accent"], [&](int k, int val) { sl.accent[k] = (uint8_t)juce::jlimit(30, 127, val); });
+        readArr(item["gate"],   [&](int k, int val) { sl.gate[k]   = (uint8_t)juce::jlimit(30, 140, val); });
+        next.custom[slotIdx] = true;
+        loaded++;
+    }
+    if (loaded == 0) return false;
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        grooveBank = next;
+        pendingGrooveBank = next;
+    }
+    grooveSet.store(true);
+    return true;
+}
+
+bool HolzwegProcessor::exportGroovePackJson(const juce::File &file) const
+{
+    const GrooveBank gb = grooveBankShown();
+    juce::Array<juce::var> list;
+    for (int i = 0; i < NGROOVE; i++) {
+        auto *obj = new juce::DynamicObject();
+        obj->setProperty("slot", i);
+        obj->setProperty("name", juce::String(gb.slot[i].name));
+        juce::Array<juce::var> tim, acc, gat;
+        for (int k = 0; k < 16; k++) {
+            tim.add((int)gb.slot[i].timing[k]);
+            acc.add((int)gb.slot[i].accent[k]);
+            gat.add((int)gb.slot[i].gate[k]);
+        }
+        obj->setProperty("timing", tim);
+        obj->setProperty("accent", acc);
+        obj->setProperty("gate", gat);
+        list.add(juce::var(obj));
+    }
+    auto *root = new juce::DynamicObject();
+    root->setProperty("format", "HOLZWEGpq-grooves-v1");
+    root->setProperty("grooves", list);
+    return file.replaceWithText(juce::JSON::toString(juce::var(root), false));
+}
+
+bool HolzwegProcessor::importMidiGrooveToSlot(const juce::File &file, int slotIdx)
+{
+    if (slotIdx <= 0 || slotIdx >= NGROOVE) return false;
+    juce::FileInputStream in(file);
+    if (!in.openedOk()) return false;
+    juce::MidiFile mf;
+    if (!mf.readFrom(in)) return false;
+    const short tpqRaw = mf.getTimeFormat();
+    if (tpqRaw <= 0) return false;
+    const double tpq = (double)tpqRaw;
+    const double stepTicks = tpq * 0.25; /* 16th-note step in MIDI ticks */
+    const double barTicks = stepTicks * 16.0;
+
+    double sumTim[16] = {}, sumVel[16] = {}, sumDur[16] = {};
+    int cnt[16] = {};
+    for (int t = 0; t < mf.getNumTracks(); t++) {
+        const auto *tr = mf.getTrack(t);
+        if (tr == nullptr) continue;
+        juce::MidiMessageSequence seq(*tr);
+        seq.updateMatchedPairs();
+        for (int i = 0; i < seq.getNumEvents(); i++) {
+            auto *ev = seq.getEventPointer(i);
+            if (!ev->message.isNoteOn()) continue;
+            const double ts = ev->message.getTimeStamp();
+            if (ts >= barTicks * 4.0) continue; /* sample up to 4 bars */
+            const double inBar = std::fmod(ts, barTicks);
+            const double exactStep = inBar / stepTicks;
+            const int nearest = ((int)std::floor(exactStep + 0.5)) & 15;
+            double delta = exactStep - std::floor(exactStep + 0.5);
+            if (delta > 0.5) delta -= 1.0;
+            if (delta < -0.5) delta += 1.0;
+            sumTim[nearest] += delta * 100.0; /* % of 16th-note step */
+            sumVel[nearest] += (double)ev->message.getVelocity() * (100.0 / 96.0);
+            double durPct = 100.0;
+            if (ev->noteOffObject != nullptr) {
+                const double dTicks = ev->noteOffObject->message.getTimeStamp() - ts;
+                if (dTicks > 0.0) durPct = juce::jlimit(40.0, 130.0, (dTicks / stepTicks) * 100.0);
+            }
+            sumDur[nearest] += durPct;
+            cnt[nearest]++;
+        }
+    }
+    int totalHits = 0;
+    for (int k = 0; k < 16; k++) totalHits += cnt[k];
+    if (totalHits == 0) return false;
+
+    GrooveBank next = grooveBankShown();
+    auto &sl = next.slot[slotIdx];
+    juce::String nm = file.getFileNameWithoutExtension().substring(0, 23);
+    std::memset(sl.name, 0, sizeof sl.name);
+    std::strncpy(sl.name, nm.toRawUTF8(), sizeof(sl.name) - 1);
+    for (int k = 0; k < 16; k++) {
+        if (cnt[k] > 0) {
+            sl.timing[k] = (int8_t)juce::jlimit(-45, 45, (int)std::lround(sumTim[k] / cnt[k]));
+            sl.accent[k] = (uint8_t)juce::jlimit(45, 125, (int)std::lround(sumVel[k] / cnt[k]));
+            sl.gate[k]   = (uint8_t)juce::jlimit(40, 130, (int)std::lround(sumDur[k] / cnt[k]));
+        } else {
+            sl.timing[k] = 0;
+            sl.accent[k] = 100;
+            sl.gate[k]   = 100;
+        }
+    }
+    next.custom[slotIdx] = true;
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        grooveBank = next;
+        pendingGrooveBank = next;
+    }
+    grooveSet.store(true);
+    return true;
+}
+
+void HolzwegProcessor::resetFactoryGrooves()
+{
+    GrooveBank next;
+    next.loadFactory();
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        grooveBank = next;
+        pendingGrooveBank = next;
+    }
+    grooveSet.store(true);
+}
+
+void HolzwegProcessor::savePattern(int bank, int slot)
+{
+    Program cur = currentProgram();
+    banks.savePattern(bank, slot, cur);
+    activePatBank = juce::jlimit(0, NPAT_BANKS - 1, bank);
+    activePatSlot = juce::jlimit(0, NPAT_SLOTS - 1, slot);
+}
+
+bool HolzwegProcessor::loadPattern(int bank, int slot)
+{
+    Program cur = currentProgram();
+    if (!banks.loadPattern(bank, slot, cur)) return false;
+    activePatBank = juce::jlimit(0, NPAT_BANKS - 1, bank);
+    activePatSlot = juce::jlimit(0, NPAT_SLOTS - 1, slot);
+    applyProgram(cur, true);
+    return true;
+}
+
+void HolzwegProcessor::saveSnapshot(int bank, int slot)
+{
+    Program cur = currentProgram();
+    banks.saveSnapshot(bank, slot, cur);
+    activeSnapBank = juce::jlimit(0, NSNAP_BANKS - 1, bank);
+    activeSnapSlot = juce::jlimit(0, NSNAP_SLOTS - 1, slot);
+}
+
+bool HolzwegProcessor::loadSnapshot(int bank, int slot)
+{
+    Program cur = currentProgram();
+    if (!banks.loadSnapshot(bank, slot, cur)) return false;
+    activeSnapBank = juce::jlimit(0, NSNAP_BANKS - 1, bank);
+    activeSnapSlot = juce::jlimit(0, NSNAP_SLOTS - 1, slot);
+    applyProgram(cur, true);
+    return true;
+}
+
+bool HolzwegProcessor::patternUsed(int bank, int slot) const { return banks.patternUsed(bank, slot); }
+bool HolzwegProcessor::snapshotUsed(int bank, int slot) const { return banks.snapshotUsed(bank, slot); }
+
+void HolzwegProcessor::randomizeSection(hw::RndSection sec)
+{
+    Program cur = currentProgram();
+    randomizeProgram(cur, sec, uiRng);
+    if (sec == RND_PATCH) {
+        std::vector<Cable> c(cur.cab, cur.cab + NCABLE);
+        setCables(c);
+        return;
+    }
+    applyProgram(cur, true);
 }
 
 /* ------------------------------------------------------------------------------- programs --- */
@@ -117,6 +420,8 @@ void HolzwegProcessor::applyProgram(const Program &p, bool toHost)
         juce::SpinLock::ScopedLockType lock(seqLock);
         seqSnap = p.seq;
         bufSnap = p.buf;
+        seq32Snap = p.seq32;
+        buf32Snap = p.buf32;
     }
     if (toHost)
         for (int i = 0; i < NPARAM; i++)
@@ -173,6 +478,8 @@ Program HolzwegProcessor::currentProgram() const
         juce::SpinLock::ScopedLockType lock(seqLock);
         p.seq = seqSnap;
         p.buf = bufSnap;
+        p.seq32 = seq32Snap;
+        p.buf32 = buf32Snap;
     }
     return p;
 }
@@ -181,6 +488,18 @@ hw::SeqMem HolzwegProcessor::seqShown() const
 {
     juce::SpinLock::ScopedLockType lock(seqLock);
     return seqSnap;
+}
+
+hw::Seq32 HolzwegProcessor::seq32Shown() const
+{
+    juce::SpinLock::ScopedLockType lock(seqLock);
+    return seq32Snap;
+}
+
+hw::TransformedTrack HolzwegProcessor::xformShown(int s) const
+{
+    juce::SpinLock::ScopedLockType lock(seqLock);
+    return xformSnap[s ? 1 : 0];
 }
 
 std::vector<Cable> HolzwegProcessor::cables() const
@@ -265,15 +584,52 @@ static void memFrom(const juce::String &t, SeqMem &m)
     }
 }
 
+static juce::String seq32Text(const Seq32 &m)
+{
+    juce::StringArray s;
+    for (int q = 0; q < 2; q++) {
+        s.add(juce::String((juce::int64)m.gate[q]));
+        s.add(juce::String((juce::int64)m.lock[q]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.cv[q][i]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.micro[q][i]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.gateLen[q][i]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.vel[q][i]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.skip[q][i]));
+        for (int i = 0; i < NSTEP32; i++) s.add(juce::String(m.rat[q][i]));
+    }
+    s.add(juce::String((juce::int64)m.activeMask));
+    return s.joinIntoString(" ");
+}
+static void seq32From(const juce::String &t, Seq32 &m)
+{
+    auto s = juce::StringArray::fromTokens(t, " ", "");
+    const int need = 2 * (2 + 6 * NSTEP32);
+    if (s.size() < need) return;
+    int k = 0;
+    for (int q = 0; q < 2; q++) {
+        m.gate[q] = (uint32_t)s[k++].getLargeIntValue();
+        m.lock[q] = (uint32_t)s[k++].getLargeIntValue();
+        for (int i = 0; i < NSTEP32; i++) m.cv[q][i] = (int16_t)juce::jlimit(-1000, 1000, s[k++].getIntValue());
+        for (int i = 0; i < NSTEP32; i++) m.micro[q][i] = (int16_t)juce::jlimit(-500, 500, s[k++].getIntValue());
+        for (int i = 0; i < NSTEP32; i++) m.gateLen[q][i] = (uint8_t)juce::jlimit(0, 200, s[k++].getIntValue());
+        for (int i = 0; i < NSTEP32; i++) m.vel[q][i] = (uint8_t)juce::jlimit(0, 127, s[k++].getIntValue());
+        for (int i = 0; i < NSTEP32; i++) m.skip[q][i] = (uint8_t)juce::jlimit(0, 100, s[k++].getIntValue());
+        for (int i = 0; i < NSTEP32; i++) m.rat[q][i] = (uint8_t)juce::jlimit(0, 3, s[k++].getIntValue());
+    }
+    m.activeMask = (k < s.size()) ? (uint32_t)s[k++].getLargeIntValue() : 0xFFFFFFFFu;
+}
+
 void HolzwegProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
-    x.setAttribute("version", 1);
+    x.setAttribute("version", 2);
     swtd::reach::mark(x);
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
     x.setAttribute("seq", memText(p.seq));
     x.setAttribute("buffer", memText(p.buf));
+    x.setAttribute("seq32", seq32Text(p.seq32));
+    x.setAttribute("buf32", seq32Text(p.buf32));
     juce::StringArray c;
     for (auto &k : p.cab)
         if (k.out >= 0 && k.in >= 0) c.add(juce::String(OUT_NAME[k.out]) + ">" + IN_NAME[k.in]);
@@ -289,6 +645,11 @@ bool HolzwegProcessor::programFromXml(const juce::XmlElement &x, Program &p)
     memFrom(x.getStringAttribute("seq"), p.seq);
     p.buf = p.seq;
     memFrom(x.getStringAttribute("buffer"), p.buf);
+    if (x.hasAttribute("seq32")) {
+        seq32From(x.getStringAttribute("seq32"), p.seq32);
+        p.buf32 = p.seq32;
+        if (x.hasAttribute("buf32")) seq32From(x.getStringAttribute("buf32"), p.buf32);
+    }
     int n = 0;
     for (auto &c : juce::StringArray::fromTokens(x.getStringAttribute("cables"), "|", "")) {
         int o = -1, i = -1;
@@ -426,6 +787,19 @@ void HolzwegProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
         else
             cablesSet.store(true);                              /* busy: the next block */
     }
+    if (grooveSet.exchange(false)) {
+        GrooveBank gb;
+        bool got = false;
+        {
+            juce::SpinLock::ScopedTryLockType lock(progLock);
+            if (lock.isLocked()) {
+                gb = pendingGrooveBank;
+                got = true;
+            }
+        }
+        if (got) engine.setGrooveBank(gb);
+        else grooveSet.store(true);
+    }
     for (int i = 0; i < NPARAM; i++) {
         int v = (int)std::lround(params[i]->convertFrom0to1(params[i]->getValue()));
         if (v != sent[i]) {
@@ -442,6 +816,26 @@ void HolzwegProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
             case C_BUTTON: engine.button((Engine::Button)(c.v >> 1), c.v & 1); break;
             case C_TOGGLE: engine.toggleBit(c.v); break;
             case C_CELL: engine.setCell((c.v >> 16) & 7, (c.v >> 15) & 1, (c.v >> 12) & 7, (c.v & 0xfff) - 1000); break;
+            case C_CELL32: engine.setCell32(c.a & 15, (c.a >> 4) & 1, c.b & 31, c.v); break;
+            case C_SHIFT32: engine.shiftSeq32(c.a, c.v); break;
+            case C_FREEZE_BAKE: engine.freezeTransformToSeq32(); break;
+            case C_REC_TRACK: engine.setRecTrack(c.v); break;
+            case C_ACTIVE_MASK: engine.setActiveMask(c.m); break;
+            case C_SEL_EDIT: engine.editSelectedSteps(c.a, c.m, c.b, c.v); break;
+            case C_SEL_PASTE: {
+                StepClipboard cp;
+                bool got = false;
+                {
+                    juce::SpinLock::ScopedTryLockType lock(progLock);
+                    if (lock.isLocked()) { cp = pendingClip; got = true; }
+                }
+                if (got) {
+                    Seq32 s32 = engine.seq32Mem();
+                    hw::pasteSelectedSteps(s32, c.a, c.m, cp);
+                    engine.setSeq32(s32);
+                }
+                break;
+            }
             case C_PANIC: engine.panic(); break;
             default: break;
             }
@@ -477,9 +871,12 @@ void HolzwegProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     for (int s = 0; s < 2; s++) {
         playHead[s].store(engine.playHead(s), std::memory_order_relaxed);
         writeHead[s].store(engine.writeHead(s), std::memory_order_relaxed);
+        playHead32[s].store(engine.playHead32(s), std::memory_order_relaxed);
         int lr = engine.lenRequest(s);
         if (lr > 0) lenWant[s].store(lr);
     }
+    activeSection.store(engine.activeSection(), std::memory_order_relaxed);
+    sectionPhase.store(engine.sectionPhase(), std::memory_order_relaxed);
     for (int i = 0; i < 6; i++) led[i].store(engine.led(i), std::memory_order_relaxed);
     for (int i = 0; i < NOUT; i++) jack[i].store(engine.jackLevel(i), std::memory_order_relaxed);
     {
@@ -487,6 +884,10 @@ void HolzwegProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
         if (lock.isLocked()) {
             seqSnap = engine.seqMem();
             bufSnap = engine.bufMem();
+            seq32Snap = engine.seq32Mem();
+            buf32Snap = engine.buf32Mem();
+            xformSnap[0] = engine.transformedTrack(0);
+            xformSnap[1] = engine.transformedTrack(1);
         }
     }
     midiLed.store(midiLed.load(std::memory_order_relaxed) * 0.85f, std::memory_order_relaxed);
@@ -511,6 +912,53 @@ void HolzwegProcessor::getStateInformation(juce::MemoryBlock &destData)
         std::copy(live.cab, live.cab + NCABLE, cur.cab);
     }
     programToXml(cur, *pg);
+
+    /* Persist occupied 64 sequence patterns & 128 voice snapshots in DAW state */
+    auto *bk = xml->createNewChildElement("PQBANKS");
+    for (int i = 0; i < NPAT_TOTAL; i++) {
+        if (!banks.patterns[i].used) continue;
+        auto *pe = bk->createNewChildElement("PAT");
+        pe->setAttribute("i", i);
+        pe->setAttribute("s32", seq32Text(banks.patterns[i].seq32));
+        pe->setAttribute("s8", memText(banks.patterns[i].seq8));
+        juce::StringArray sp;
+        for (int k = 0; k < 32; k++) sp.add(juce::String(banks.patterns[i].seqP[k]));
+        pe->setAttribute("p", sp.joinIntoString(" "));
+    }
+    for (int i = 0; i < NSNAP_TOTAL; i++) {
+        if (!banks.snapshots[i].used) continue;
+        auto *se = bk->createNewChildElement("SNAP");
+        se->setAttribute("i", i);
+        juce::StringArray vp;
+        for (int k = 0; k < 36; k++) vp.add(juce::String(banks.snapshots[i].voiceP[k]));
+        se->setAttribute("p", vp.joinIntoString(" "));
+        juce::StringArray c;
+        for (auto &k : banks.snapshots[i].cab)
+            if (k.out >= 0 && k.in >= 0) c.add(juce::String(OUT_NAME[k.out]) + ">" + IN_NAME[k.in]);
+        se->setAttribute("c", c.joinIntoString("|"));
+    }
+
+    /* Persist any user-loaded custom Groove slots */
+    {
+        const GrooveBank gb = grooveBankShown();
+        bool anyCustom = false;
+        for (int i = 0; i < NGROOVE; i++) anyCustom = anyCustom || gb.custom[i];
+        if (anyCustom) {
+            auto *gx = xml->createNewChildElement("PQGROOVES");
+            for (int i = 0; i < NGROOVE; i++) {
+                if (!gb.custom[i]) continue;
+                auto *ge = gx->createNewChildElement("G");
+                ge->setAttribute("i", i);
+                ge->setAttribute("name", juce::String(gb.slot[i].name));
+                juce::StringArray arr;
+                for (int k = 0; k < 16; k++) arr.add(juce::String((int)gb.slot[i].timing[k]));
+                for (int k = 0; k < 16; k++) arr.add(juce::String((int)gb.slot[i].accent[k]));
+                for (int k = 0; k < 16; k++) arr.add(juce::String((int)gb.slot[i].gate[k]));
+                ge->setAttribute("d", arr.joinIntoString(" "));
+            }
+        }
+    }
+
     swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, destData);
 }
@@ -525,6 +973,61 @@ void HolzwegProcessor::setStateInformation(const void *data, int sizeInBytes)
     if (auto *pg = xml->getChildByName("HOLZWEGPROGRAM")) {
         hasProg = programFromXml(*pg, p);
         xml->removeChildElement(pg, true);
+    }
+    if (auto *bk = xml->getChildByName("PQBANKS")) {
+        banks = BankMemory{};
+        for (auto *ch : bk->getChildIterator()) {
+            const int idx = ch->getIntAttribute("i", -1);
+            if (ch->hasTagName("PAT") && idx >= 0 && idx < NPAT_TOTAL) {
+                auto &ps = banks.patterns[idx];
+                ps.used = 1;
+                seq32From(ch->getStringAttribute("s32"), ps.seq32);
+                memFrom(ch->getStringAttribute("s8"), ps.seq8);
+                auto toks = juce::StringArray::fromTokens(ch->getStringAttribute("p"), " ", "");
+                for (int k = 0; k < 32 && k < toks.size(); k++) ps.seqP[k] = (int16_t)toks[k].getIntValue();
+            } else if (ch->hasTagName("SNAP") && idx >= 0 && idx < NSNAP_TOTAL) {
+                auto &ss = banks.snapshots[idx];
+                ss.used = 1;
+                auto toks = juce::StringArray::fromTokens(ch->getStringAttribute("p"), " ", "");
+                for (int k = 0; k < 36 && k < toks.size(); k++) ss.voiceP[k] = (int16_t)toks[k].getIntValue();
+                int nc = 0;
+                for (auto &c : juce::StringArray::fromTokens(ch->getStringAttribute("c"), "|", "")) {
+                    int o = -1, in = -1;
+                    for (int k = 0; k < NOUT; k++) if (c.upToFirstOccurrenceOf(">", false, false) == OUT_NAME[k]) o = k;
+                    for (int k = 0; k < NIN; k++) if (c.fromFirstOccurrenceOf(">", false, false) == IN_NAME[k]) in = k;
+                    if (o >= 0 && in >= 0 && nc < NCABLE) ss.cab[nc++] = Cable{(int8_t)o, (int8_t)in};
+                }
+            }
+        }
+        xml->removeChildElement(bk, true);
+    }
+    if (auto *gx = xml->getChildByName("PQGROOVES")) {
+        GrooveBank next;
+        next.loadFactory();
+        for (auto *ch : gx->getChildIterator()) {
+            const int idx = ch->getIntAttribute("i", -1);
+            if (!ch->hasTagName("G") || idx < 0 || idx >= NGROOVE) continue;
+            auto &sl = next.slot[idx];
+            juce::String nm = ch->getStringAttribute("name").substring(0, 23);
+            if (nm.isNotEmpty()) {
+                std::memset(sl.name, 0, sizeof sl.name);
+                std::strncpy(sl.name, nm.toRawUTF8(), sizeof(sl.name) - 1);
+            }
+            auto toks = juce::StringArray::fromTokens(ch->getStringAttribute("d"), " ", "");
+            if (toks.size() >= 48) {
+                for (int k = 0; k < 16; k++) sl.timing[k] = (int8_t)juce::jlimit(-50, 50, toks[k].getIntValue());
+                for (int k = 0; k < 16; k++) sl.accent[k] = (uint8_t)juce::jlimit(30, 127, toks[16 + k].getIntValue());
+                for (int k = 0; k < 16; k++) sl.gate[k]   = (uint8_t)juce::jlimit(30, 140, toks[32 + k].getIntValue());
+                next.custom[idx] = true;
+            }
+        }
+        {
+            juce::SpinLock::ScopedLockType lock(progLock);
+            grooveBank = next;
+            pendingGrooveBank = next;
+        }
+        grooveSet.store(true);
+        xml->removeChildElement(gx, true);
     }
     auto state = juce::ValueTree::fromXml(*xml);
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));

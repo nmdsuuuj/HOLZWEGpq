@@ -19,7 +19,8 @@ class EditView : public juce::Component, private juce::Timer
 {
 public:
     static constexpr int W = 2104, H = 790;
-    explicit EditView(HolzwegProcessor &p) : proc(p) { setOpaque(true); }
+    explicit EditView(HolzwegProcessor &p, uint32_t *sharedSelMask = nullptr)
+        : proc(p), extSelMask(sharedSelMask) { setOpaque(true); }
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
@@ -32,9 +33,10 @@ public:
         else { stopTimer(); img = {}; }
     }
 
-    enum What { H_NONE, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL,
+    enum What { H_NONE, H_HOLD, H_ACT_ALL, H_COPY, H_PASTE, H_SEL_P, H_SEL_U,
+                H_AB_SEC, H_RUN, H_RESET, H_CHAIN, H_QUANT, H_SNAP, H_RECALL,
                 H_LEN, H_CORRUPT, H_RANGE, H_FLIP, H_SHIFT,
-                H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE, H_MOD, H_EG, H_TRIGMIX };
+                H_GATE, H_CV, H_LOCK, H_RAT, H_CHANCE, H_ACTIVE, H_MOD, H_EG, H_TRIGMIX };
     struct Where {
         What what = H_NONE;
         int a = 0, b = 0;
@@ -55,17 +57,25 @@ private:
     void render(juce::Graphics &);
     void dragTo(int p, int v);
     void cellTo(int what, int s, int c, int v);
+    uint32_t &selMaskRef() { return extSelMask ? *extSelMask : localSelMask; }
+    uint32_t selMaskVal() const { return extSelMask ? *extSelMask : localSelMask; }
     juce::Image img;
     float imgScale = 0.0f;
     uint64_t shownSig = 0;
     int paramOf(const Where &w) const;
     HolzwegProcessor &proc;
+    uint32_t *extSelMask = nullptr;
+    uint32_t localSelMask = 0x000Fu;
+    int selTrack = 0;                /* 0 = SEQ1, 1 = SEQ2 for selection-only Copy/Paste/Edit */
     double flash = 0.0;              /* (SNAPSHOT lights a moment) */
+    int editSec = 0;                 /* 0 = Section A (steps 1..16), 1 = Section B (steps 17..32) */
     struct Drag {
         Where w;
         int start = 0;
         float x0 = 0.0f, y0 = 0.0f;
         bool on = false;
+        int swipeVal = 1;            /* horizontal swipe-paint value for H_GATE / H_LOCK / H_ACTIVE */
+        bool selectSwipe = false;    /* true when Shift/Right-swiping selection mask on H_ACTIVE */
     } drag;
 };
 } // namespace hwui
